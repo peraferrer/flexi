@@ -203,3 +203,39 @@ cada plan nuevo → viola Open/Closed. Detectado por el agente antes de implemen
 
 **Aprendizaje** — Revisar cada recomendación contra los pasos futuros del spec, no solo
 contra el paso actual.
+
+### 2026-12-14 · Paso 1 — Plan aprobado
+
+**Qué se hizo** — Plan del paso 1 armado en Plan Mode con la skill `feature-plan` y
+aprobado por el usuario. Copia en [`docs/plans/paso-1-reservas.md`](plans/paso-1-reservas.md).
+Al bajar el diseño al detalle surgieron 3 decisiones más, consultadas antes de cerrar el plan:
+
+| # | Decisión | Elegida | Alternativa descartada | Motivo |
+|---|----------|---------|------------------------|--------|
+| D41 | Regla de capacidad (`invalid_people`) | **`Room::accepts($people)`** | Specification `RoomHasCapacity` | Dato intrínseco de la sala → método del agregado (modelo rico, D30). Specification queda para `SlotIsAvailable`, que necesita el repo |
+| D42 | Forma de las excepciones (D33) | **Base abstracta `DomainRuleViolation` + una clase `final` por error** | Una clase + enum con named constructors | Tipado fuerte y `catch` específico posible; el arch test se ajusta para permitir la base abstracta |
+| D43 | `addCustomer` con id repetido y plan inexistente | **`duplicate_id` primero** | `unknown_plan` primero | Mismo criterio que `book()`: identidad antes que datos |
+
+**Estructura** — 8 pasos TDD, cada uno cierra con `composer check` verde y propuesta de
+commit (espera OK del usuario).
+
+**Claude Code** — Plan Mode (`EnterPlanMode`/`ExitPlanMode`), skill `feature-plan`,
+AskUserQuestion para D41–D43.
+
+### 2026-12-14 · Paso 1 · 1/8 — `Money`
+
+**Qué se hizo** — VO `App\Domain\Shared\Money` (`final readonly`, `int $cents`) con TDD.
+- 🔴 Rojo: 31 casos en `tests/Unit/Domain/Shared/MoneyTest.php`; fallaban por
+  `Class "App\Domain\Shared\Money" not found` (razón correcta).
+- 🟢 Verde: `fromString` (regex `^\d+\.\d{2}$`), `fromCents`, `zero`, `multiplyByFraction`,
+  `isPositive`, `equals`, `toString`.
+
+**Patrones** — Value Object inmutable; named constructors; constructor privado que
+protege el invariante (no negativo).
+
+**Detalle técnico** — Half-up exacto en enteros: `round(c·n/d) = intdiv(2·c·n + d, 2·d)`
+para valores ≥ 0. Cubre los dos casos del spec que el float rompe: `1.15 × 3/2 = 1.73`
+(172.5 ¢) y `33.30 × 15/100 = 5.00` (499.5 ¢), más bordes 0.4 ¢ → 0 y 0.5 ¢ → 1.
+
+**Tests** — `composer check`: Pint ✅ · PHPStan max ✅ · Rector ✅ · Pest 39/39 ✅
+(52 assertions) · coverage **100 %** (`Money` 100 %). El gate de coverage quedó activo.
