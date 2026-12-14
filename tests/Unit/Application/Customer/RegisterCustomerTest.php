@@ -7,15 +7,13 @@ use App\Application\Customer\RegisterCustomerCommand;
 use App\Domain\Customer\CustomerId;
 use App\Domain\Customer\Exception\CustomerAlreadyExists;
 use App\Domain\Customer\Exception\UnknownPlan;
-use App\Domain\Customer\PlanCode;
-use App\Infrastructure\Catalog\InMemoryPlanCatalog;
 use App\Infrastructure\Persistence\InMemoryCustomerRepository;
 
 beforeEach(function (): void {
     $this->customers = new InMemoryCustomerRepository;
     $this->registerCustomer = new RegisterCustomer(
         $this->customers,
-        new InMemoryPlanCatalog(PlanCode::fromString('basic'), PlanCode::fromString('pro')),
+        planCatalog('basic', 'pro'),
     );
 });
 

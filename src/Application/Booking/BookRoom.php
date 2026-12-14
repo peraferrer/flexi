@@ -17,7 +17,7 @@ use App\Domain\Customer\Customer;
 use App\Domain\Customer\CustomerId;
 use App\Domain\Customer\CustomerRepository;
 use App\Domain\Customer\Exception\CustomerNotFound;
-use App\Domain\Plan\Pricing\PricingPolicy;
+use App\Domain\Plan\PlanCatalog;
 use App\Domain\Room\Exception\InvalidPeople;
 use App\Domain\Room\Exception\RoomNotFound;
 use App\Domain\Room\Room;
@@ -32,7 +32,7 @@ final readonly class BookRoom
         private RoomRepository $rooms,
         private CustomerRepository $customers,
         private SlotIsAvailable $slotIsAvailable,
-        private PricingPolicy $pricing,
+        private PlanCatalog $plans,
         private DomainEventPublisher $events,
     ) {}
 
@@ -66,13 +66,21 @@ final readonly class BookRoom
             throw SlotOverlaps::inRoom($room->id());
         }
 
-        $price = $this->pricing->price($room, $customer, $slot)->price;
-        $booking = Booking::confirm($id, $room->id(), $customer->id(), $slot, $command->people, $price);
+        $quote = $this->plans->get($customer->plan())->pricing()->price($room, $customer, $slot);
+        $booking = Booking::confirm(
+            $id,
+            $room->id(),
+            $customer->id(),
+            $slot,
+            $command->people,
+            $quote->price,
+            $quote->includedHalfHours,
+        );
 
         $this->bookings->save($booking);
         $this->events->publish(...$booking->pullEvents());
 
-        return $price;
+        return $quote->price;
     }
 
     private function findRoom(string $id): Room

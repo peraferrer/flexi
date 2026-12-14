@@ -11,6 +11,7 @@ use App\Application\Customer\RegisterCustomer;
 use App\Application\Room\RegisterRoom;
 use App\Domain\Booking\Specification\SlotIsAvailable;
 use App\Domain\Customer\PlanCode;
+use App\Domain\Plan\Plan;
 use App\Domain\Plan\Pricing\ListPrice;
 use App\Infrastructure\Catalog\InMemoryPlanCatalog;
 use App\Infrastructure\Event\InMemoryDomainEventPublisher;
@@ -48,7 +49,10 @@ final class ApiFactory
         $rooms = new InMemoryRoomRepository;
         $customers = new InMemoryCustomerRepository;
         $bookings = new InMemoryBookingRepository;
-        $plans = new InMemoryPlanCatalog(...array_map(PlanCode::fromString(...), self::PLANS));
+        $plans = new InMemoryPlanCatalog(...array_map(
+            static fn (string $code): Plan => new Plan(PlanCode::fromString($code), new ListPrice),
+            self::PLANS,
+        ));
 
         return new Api(
             new RegisterRoom($rooms),
@@ -58,7 +62,7 @@ final class ApiFactory
                 $rooms,
                 $customers,
                 new SlotIsAvailable($bookings),
-                new ListPrice,
+                $plans,
                 new InMemoryDomainEventPublisher,
             ),
             new GetBooking($bookings),

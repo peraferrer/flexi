@@ -6,8 +6,13 @@ use App\Domain\Booking\Booking;
 use App\Domain\Booking\BookingId;
 use App\Domain\Booking\TimeSlot;
 use App\Domain\Customer\CustomerId;
+use App\Domain\Customer\PlanCode;
+use App\Domain\Plan\Plan;
+use App\Domain\Plan\Pricing\ListPrice;
+use App\Domain\Plan\Pricing\PricingPolicy;
 use App\Domain\Room\RoomId;
 use App\Domain\Shared\Money;
+use App\Infrastructure\Catalog\InMemoryPlanCatalog;
 
 /*
 |--------------------------------------------------------------------------
@@ -37,4 +42,20 @@ function bookingFor(string $id, string $room, string $start = '2026-03-02 09:00'
         2,
         Money::fromString('40.00'),
     );
+}
+
+function plan(string $code, ?PricingPolicy $pricing = null): Plan
+{
+    return new Plan(PlanCode::fromString($code), $pricing ?? new ListPrice);
+}
+
+/**
+ * Catalog where every plan charges the list price, unless given explicit plans.
+ */
+function planCatalog(string|Plan ...$plans): InMemoryPlanCatalog
+{
+    return new InMemoryPlanCatalog(...array_map(
+        static fn (string|Plan $plan): Plan => $plan instanceof Plan ? $plan : plan($plan),
+        $plans,
+    ));
 }

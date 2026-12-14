@@ -10,11 +10,13 @@ use App\Domain\Booking\Exception\DuplicateBookingId;
 use App\Domain\Booking\Exception\InvalidTime;
 use App\Domain\Booking\Exception\SlotOverlaps;
 use App\Domain\Booking\Specification\SlotIsAvailable;
+use App\Domain\Booking\TimeSlot;
 use App\Domain\Customer\Customer;
 use App\Domain\Customer\CustomerId;
 use App\Domain\Customer\Exception\CustomerNotFound;
 use App\Domain\Customer\PlanCode;
-use App\Domain\Plan\Pricing\ListPrice;
+use App\Domain\Plan\Pricing\PricingPolicy;
+use App\Domain\Plan\Pricing\Quote;
 use App\Domain\Room\Capacity;
 use App\Domain\Room\Exception\InvalidPeople;
 use App\Domain\Room\Exception\RoomNotFound;
@@ -41,7 +43,13 @@ beforeEach(function (): void {
         $this->rooms,
         $this->customers,
         new SlotIsAvailable($this->bookings),
-        new ListPrice,
+        planCatalog('basic', plan('flat', new class implements PricingPolicy
+        {
+            public function price(Room $room, Customer $customer, TimeSlot $slot): Quote
+            {
+                return new Quote(Money::fromString('1.00'), 2);
+            }
+        })),
         $this->events,
     );
 });
@@ -76,6 +84,23 @@ it('confirms the booking, stores it and returns the list price', function (): vo
         ->and($booking)->not->toBeNull()
         ->and($booking?->people())->toBe(4)
         ->and($booking?->price()->toString())->toBe('40.00');
+});
+
+it('prices with the strategy of the customer\'s plan and keeps the included hours it consumed', function (): void {
+    $this->customers->save(Customer::register(CustomerId::fromString('c2'), PlanCode::fromString('flat')));
+
+    $price = $this->bookRoom->handle(bookCommand(['customerId' => 'c2']));
+    $booking = $this->bookings->find(BookingId::fromString('b1'));
+
+    expect($price->toString())->toBe('1.00')
+        ->and($booking?->price()->toString())->toBe('1.00')
+        ->and($booking?->includedHalfHours())->toBe(2);
+});
+
+it('keeps list price and no included hours for a basic customer', function (): void {
+    $this->bookRoom->handle(bookCommand());
+
+    expect($this->bookings->find(BookingId::fromString('b1'))?->includedHalfHours())->toBe(0);
 });
 
 it('publishes the BookingConfirmed event once', function (): void {

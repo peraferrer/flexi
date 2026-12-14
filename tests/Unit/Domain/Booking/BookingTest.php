@@ -58,3 +58,18 @@ it('releases its events only once', function (): void {
 
     expect($booking->pullEvents())->toBe([]);
 });
+
+it('records no included hours by default and the ones it is given', function (): void {
+    $withIncluded = Booking::confirm(
+        BookingId::fromString('b2'),
+        RoomId::fromString('A'),
+        CustomerId::fromString('c1'),
+        TimeSlot::fromStrings('2026-03-02 09:00', '2026-03-02 11:00'),
+        4,
+        Money::zero(),
+        4,
+    );
+
+    expect(confirmedBooking()->includedHalfHours())->toBe(0)
+        ->and($withIncluded->includedHalfHours())->toBe(4);
+});

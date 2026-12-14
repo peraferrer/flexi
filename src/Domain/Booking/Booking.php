@@ -25,11 +25,13 @@ final class Booking
         private readonly int $people,
         private readonly Money $price,
         private readonly BookingStatus $status,
+        private readonly int $includedHalfHours,
     ) {}
 
     /**
      * Creates a confirmed booking. Business rules (availability, capacity) are
-     * checked by the BookRoom use case before calling this.
+     * checked by the BookRoom use case before calling this. Receives price and included
+     * half hours already computed, so Booking does not depend on the Plan module (D80).
      */
     public static function confirm(
         BookingId $id,
@@ -38,8 +40,9 @@ final class Booking
         TimeSlot $slot,
         int $people,
         Money $price,
+        int $includedHalfHours = 0,
     ): self {
-        $booking = new self($id, $roomId, $customerId, $slot, $people, $price, BookingStatus::Confirmed);
+        $booking = new self($id, $roomId, $customerId, $slot, $people, $price, BookingStatus::Confirmed, $includedHalfHours);
         $booking->record(new BookingConfirmed($id, $roomId, $customerId, $slot, $price));
 
         return $booking;
@@ -78,5 +81,13 @@ final class Booking
     public function status(): BookingStatus
     {
         return $this->status;
+    }
+
+    /**
+     * Plan's included half hours this booking consumed; summed to derive monthly usage (D77).
+     */
+    public function includedHalfHours(): int
+    {
+        return $this->includedHalfHours;
     }
 }

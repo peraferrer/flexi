@@ -801,3 +801,28 @@ cambio de interfaz.
 
 **Tests** — `composer check`: Pint ✅ · PHPStan max ✅ · Rector ✅ · Pest 228/228 ✅
 (371 assertions) · coverage **100 %**.
+
+### 2026-12-14 · Paso 2 · 3/8 — El `Plan` decide el precio
+
+**Qué se hizo** (TDD)
+- 🔴 Rojo: tests de `Plan`, `get()` del catálogo (encontrado / `UnknownPlan`), `BookRoom`
+  con la estrategia del plan del cliente, `Booking::includedHalfHours()`. Fallaron por
+  `Plan` inexistente (29) y el método faltante (1).
+- 🟢 Verde:
+  - `Domain\Plan\Plan(PlanCode, PricingPolicy)` — VO; `CancellationPolicy` se suma en 5/8.
+  - `PlanCatalog::get(PlanCode): Plan` (Registry, D79), lanza `UnknownPlan`.
+    `InMemoryPlanCatalog` guarda `Plan`s; `has()` y `get()` comparten un `find()` privado.
+  - `BookRoom` recibe `PlanCatalog` en vez de una `PricingPolicy` fija:
+    `plans->get(customer->plan())->pricing()->price(...)`.
+  - `Booking` guarda `includedHalfHours` (default 0); `confirm()` recibe precio y horas
+    sueltos, sin conocer `Quote` (D80, evita ciclo).
+  - `ApiFactory` registra los 3 planes con `ListPrice` (estrategias reales en 4/8).
+
+**Detalles resueltos por el agente (D68)**
+- Helpers globales de test en `tests/Pest.php`: `plan($code, ?PricingPolicy)` y
+  `planCatalog(string|Plan ...)` (strings → plan con `ListPrice`).
+- Estrategia de test como clase anónima (`Quote(1.00, 2)`), sin clases de producción falsas.
+- `get()` reusa `UnknownPlan` en lugar de una excepción nueva.
+
+**Tests** — `composer check`: Pint ✅ · PHPStan max ✅ · Rector ✅ · Pest 234/234 ✅
+(381 assertions) · coverage **100 %**. Smoke del paso 1 sin cambios.
