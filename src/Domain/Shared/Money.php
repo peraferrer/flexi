@@ -81,6 +81,37 @@ final readonly class Money
         return new self(intdiv(2 * $this->cents * $numerator + $denominator, 2 * $denominator));
     }
 
+    /**
+     * Percentage of this amount, rounded half up to the cent.
+     */
+    public function percentage(int $percent): self
+    {
+        if ($percent < 0 || $percent > 100) {
+            throw new InvalidArgumentException("Percentage must be between 0 and 100, got {$percent}.");
+        }
+
+        return $this->multiplyByFraction($percent, 100);
+    }
+
+    public function subtract(self $other): self
+    {
+        if ($other->cents > $this->cents) {
+            throw new InvalidArgumentException(
+                "Cannot subtract {$other->toString()} from {$this->toString()}: money cannot be negative.",
+            );
+        }
+
+        return new self($this->cents - $other->cents);
+    }
+
+    /**
+     * Spec formula: amount - round(amount x percent), rounding half up.
+     */
+    public function discountedBy(int $percent): self
+    {
+        return $this->subtract($this->percentage($percent));
+    }
+
     public function isPositive(): bool
     {
         return $this->cents > 0;

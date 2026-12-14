@@ -66,7 +66,7 @@ final readonly class BookRoom
             throw SlotOverlaps::inRoom($room->id());
         }
 
-        $price = $this->pricing->price($room, $customer, $slot);
+        $price = $this->pricing->price($room, $customer, $slot)->price;
         $booking = Booking::confirm($id, $room->id(), $customer->id(), $slot, $command->people, $price);
 
         $this->bookings->save($booking);

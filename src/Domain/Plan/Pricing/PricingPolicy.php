@@ -7,13 +7,14 @@ namespace App\Domain\Plan\Pricing;
 use App\Domain\Booking\TimeSlot;
 use App\Domain\Customer\Customer;
 use App\Domain\Room\Room;
-use App\Domain\Shared\Money;
 
 /**
- * Extension point for pricing (D35). Receives the customer because the spec makes
- * the price depend on the customer's plan in step 2 (D58).
+ * Extension point for pricing (D35). Receives the customer because the price depends
+ * on the customer's plan (D58), and returns a Quote with the included hours consumed (D78).
+ * Booking data comes as parameters; anything else a strategy needs comes through its
+ * constructor, so this signature stays stable when plans are added (D79).
  */
 interface PricingPolicy
 {
-    public function price(Room $room, Customer $customer, TimeSlot $slot): Money;
+    public function price(Room $room, Customer $customer, TimeSlot $slot): Quote;
 }

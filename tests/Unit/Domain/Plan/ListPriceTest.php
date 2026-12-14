@@ -21,8 +21,10 @@ it('charges hourly rate times hours, half hours included, rounded half up', func
     $room = Room::register(RoomId::fromString('A'), Capacity::of(6), Money::fromString($rate));
     $customer = Customer::register(CustomerId::fromString('c1'), PlanCode::fromString('basic'));
 
-    expect((new ListPrice)->price($room, $customer, TimeSlot::fromStrings($start, $end))->toString())
-        ->toBe($expected);
+    $quote = (new ListPrice)->price($room, $customer, TimeSlot::fromStrings($start, $end));
+
+    expect($quote->price->toString())->toBe($expected)
+        ->and($quote->includedHalfHours)->toBe(0);
 })->with([
     'spec: 20.00 x 2 h' => ['20.00', '2026-03-02 09:00', '2026-03-02 11:00', '40.00'],
     'spec: 20.00 x 1.5 h' => ['20.00', '2026-03-02 11:00', '2026-03-02 12:30', '30.00'],

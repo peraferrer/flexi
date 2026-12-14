@@ -775,3 +775,29 @@ darla por buena; un verde puede ser vacío.
 
 **Tests** — `composer check`: Pint ✅ · PHPStan max ✅ · Rector ✅ · Pest 212/212 ✅ ·
 coverage **100 %**.
+
+### 2026-12-14 · Paso 2 · 2/8 — `Money` con porcentajes y `Quote`
+
+**Qué se hizo** (TDD)
+- 🔴 Rojo: 16 casos nuevos (porcentajes, resta, descuento, `Quote`, `ListPrice` devuelve
+  `Quote`). Fallaron por métodos/clase inexistentes.
+- 🟢 Verde:
+  - `Money::percentage(int)` (0..100, half-up vía `multiplyByFraction`), `subtract(Money)`
+    (nunca negativo), `discountedBy(int)` = fórmula del spec `monto − redondeo(monto × %)`.
+  - VO `Domain\Plan\Pricing\Quote(Money $price, int $includedHalfHours = 0)` (D78).
+  - `PricingPolicy::price()` devuelve `Quote` (cambio de interfaz anticipado en D78);
+    `ListPrice` devuelve `Quote(lista)`; `BookRoom` toma `->price`. PHPDoc de
+    `PricingPolicy` documenta el criterio de estabilidad de la firma (D79).
+
+**Casos destacados** — 15 % de 33.30 = 5.00 (4.995 ¢ → half-up); 25 % de 0.10 = 0.03
+(2.5 ¢); 33.30 − 15 % = 28.30 y 40.00 − 10 % = 36.00 (ejemplos del spec); resta negativa
+rechazada.
+
+**Detalles resueltos por el agente (D68)** — nombres `percentage`/`subtract`/`discountedBy`;
+`percentage` acepta 0..100; `Quote` rechaza medias horas negativas.
+
+**Red de seguridad** — El smoke del paso 1 (`Paso1Test`) quedó verde sin tocarlo tras el
+cambio de interfaz.
+
+**Tests** — `composer check`: Pint ✅ · PHPStan max ✅ · Rector ✅ · Pest 228/228 ✅
+(371 assertions) · coverage **100 %**.

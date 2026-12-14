@@ -104,3 +104,36 @@ describe('comparison', function (): void {
         expect($rate->toString())->toBe('20.00');
     });
 });
+
+describe('percentages and discounts (step 2)', function (): void {
+    it('takes a percentage rounded half up', function (string $amount, int $percent, string $expected): void {
+        expect(Money::fromString($amount)->percentage($percent)->toString())->toBe($expected);
+    })->with([
+        'spec: 15 % of 33.30 = 5.00 (4.995)' => ['33.30', 15, '5.00'],
+        '50 % of 40.00' => ['40.00', 50, '20.00'],
+        '25 % of 34.00' => ['34.00', 25, '8.50'],
+        '25 % of 0.10 = 0.03 (0.025)' => ['0.10', 25, '0.03'],
+        '0 %' => ['40.00', 0, '0.00'],
+        '100 %' => ['40.00', 100, '40.00'],
+    ]);
+
+    it('rejects percentages outside 0..100', function (int $percent): void {
+        Money::fromString('10.00')->percentage($percent);
+    })->throws(InvalidArgumentException::class)->with([-1, 101]);
+
+    it('subtracts without going negative', function (): void {
+        expect(Money::fromString('40.00')->subtract(Money::fromString('4.00'))->toString())->toBe('36.00')
+            ->and(Money::fromString('4.00')->subtract(Money::fromString('4.00'))->toString())->toBe('0.00');
+
+        Money::fromString('4.00')->subtract(Money::fromString('4.01'));
+    })->throws(InvalidArgumentException::class);
+
+    it('applies a discount as amount minus the rounded percentage (spec formula)', function (string $amount, int $percent, string $expected): void {
+        expect(Money::fromString($amount)->discountedBy($percent)->toString())->toBe($expected);
+    })->with([
+        'spec pro: 33.30 - 15 % = 28.30' => ['33.30', 15, '28.30'],
+        'spec enterprise: 40.00 - 10 % = 36.00' => ['40.00', 10, '36.00'],
+        'pro on 40.00 = 34.00' => ['40.00', 15, '34.00'],
+        'zero stays zero' => ['0.00', 15, '0.00'],
+    ]);
+});
