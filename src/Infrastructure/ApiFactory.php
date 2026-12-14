@@ -6,6 +6,7 @@ namespace App\Infrastructure;
 
 use App\Api;
 use App\Application\Booking\BookRoom;
+use App\Application\Booking\CancelBooking;
 use App\Application\Booking\GetBooking;
 use App\Application\Customer\RegisterCustomer;
 use App\Application\Room\RegisterRoom;
@@ -47,6 +48,7 @@ final class ApiFactory
         $customers = new InMemoryCustomerRepository;
         $bookings = new InMemoryBookingRepository;
         $plans = self::plans($bookings);
+        $events = new InMemoryDomainEventPublisher;
 
         return new Api(
             new RegisterRoom($rooms),
@@ -57,9 +59,10 @@ final class ApiFactory
                 $customers,
                 new SlotIsAvailable($bookings),
                 $plans,
-                new InMemoryDomainEventPublisher,
+                $events,
             ),
             new GetBooking($bookings),
+            new CancelBooking($bookings, $customers, $plans, $events),
         );
     }
 

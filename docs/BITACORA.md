@@ -914,3 +914,27 @@ corrigen; se cambió por `use`. Ya estaba registrado como lección en el paso 1.
 
 **Tests** — `composer check`: Pint ✅ · PHPStan max ✅ · Rector ✅ · Pest 320/320 ✅ ·
 coverage **100 %**.
+
+### 2026-12-14 · Paso 2 · 7/8 — `Api::cancel()` y smoke completo del paso 2
+
+**Qué se hizo** (TDD)
+- 🔴 Rojo: 17 casos smoke nuevos en `tests/Smoke/Paso2Test.php`; 16 fallaron por
+  `Api::cancel()` inexistente (el de "confirmada sin `fee`" ya pasaba).
+- 🟢 Verde:
+  - `Api::cancel($bookingId, $at)` con la firma del Notion, vía `respond()`: `$at` mal
+    formado sale como `invalid_time` sin código especial (D75).
+  - `Api::booking()` agrega `'fee'` después de `'price'` solo si la reserva está cancelada
+    (D73); para una confirmada la forma es idéntica al paso 1. PHPDoc con `fee?: string`.
+  - `ApiFactory` arma `CancelBooking`; `BookRoom` y `CancelBooking` comparten el publisher.
+
+**Smoke cubre** — fees por plan con bordes (24 h / 23:59 h, 2 h / 1:59 h, enterprise un
+minuto antes) y redondeo sobre el precio con descuento (25 % de 37.74 = 9.44); cada código
+de error y el orden con errores simultáneos; `booking()` cancelada con forma exacta y
+`price` original; horario liberado y re-reservado; enterprise recupera horas (9 h − 1 h
+cancelada + 3 h = 18.00) sin cambiar el precio de otras reservas. `Paso1Test` intacto.
+
+**Detalle de interpretación** — tras cancelar, `price` conserva el precio original y `fee`
+se informa aparte (el spec agrega `fee`, no modifica `price`).
+
+**Tests** — `composer check`: Pint ✅ · PHPStan max ✅ · Rector ✅ · Pest 337/337 ✅
+(518 assertions) · coverage **100 %**.

@@ -7,6 +7,8 @@ namespace App;
 use App\Application\Booking\BookingView;
 use App\Application\Booking\BookRoom;
 use App\Application\Booking\BookRoomCommand;
+use App\Application\Booking\CancelBooking;
+use App\Application\Booking\CancelBookingCommand;
 use App\Application\Booking\GetBooking;
 use App\Application\Customer\RegisterCustomer;
 use App\Application\Customer\RegisterCustomerCommand;
@@ -28,6 +30,7 @@ final readonly class Api
         private RegisterCustomer $registerCustomer,
         private BookRoom $bookRoom,
         private GetBooking $getBooking,
+        private CancelBooking $cancelBooking,
     ) {}
 
     /**
@@ -77,7 +80,21 @@ final readonly class Api
     }
 
     /**
-     * @return array{room: string, customer: string, start: string, end: string, people: int, status: string, price: string}|null
+     * A malformed $at is reported as invalid_time, like any other spec rule (D75).
+     *
+     * @return array<string, bool|string> ['ok' => true, 'fee' => '10.00'] or ['ok' => false, 'error' => code]
+     */
+    public function cancel(string $bookingId, string $at): array
+    {
+        return $this->respond(fn (): array => [
+            'fee' => $this->cancelBooking->handle(new CancelBookingCommand($bookingId, $at))->toString(),
+        ]);
+    }
+
+    /**
+     * 'fee' appears only for cancelled bookings (D73).
+     *
+     * @return array{room: string, customer: string, start: string, end: string, people: int, status: string, price: string, fee?: string}|null
      */
     public function booking(string $bookingId): ?array
     {
@@ -87,7 +104,7 @@ final readonly class Api
             return null;
         }
 
-        return [
+        $booking = [
             'room' => $view->room,
             'customer' => $view->customer,
             'start' => $view->start,
@@ -96,6 +113,12 @@ final readonly class Api
             'status' => $view->status,
             'price' => $view->price,
         ];
+
+        if ($view->fee !== null) {
+            $booking['fee'] = $view->fee;
+        }
+
+        return $booking;
     }
 
     /**
