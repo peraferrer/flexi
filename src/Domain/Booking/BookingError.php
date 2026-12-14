@@ -15,6 +15,9 @@ enum BookingError: string implements ErrorCode
     case DuplicateId = 'duplicate_id';
     case InvalidTime = 'invalid_time';
     case Overlap = 'overlap';
+    case NotFound = 'booking_not_found';
+    case AlreadyCancelled = 'already_cancelled';
+    case TooLate = 'too_late';
 
     #[Override]
     public function code(): string

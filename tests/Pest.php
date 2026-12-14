@@ -7,6 +7,8 @@ use App\Domain\Booking\BookingId;
 use App\Domain\Booking\TimeSlot;
 use App\Domain\Customer\CustomerId;
 use App\Domain\Customer\PlanCode;
+use App\Domain\Plan\Cancellation\CancellationPolicy;
+use App\Domain\Plan\Cancellation\NoFee;
 use App\Domain\Plan\Plan;
 use App\Domain\Plan\Pricing\ListPrice;
 use App\Domain\Plan\Pricing\PricingPolicy;
@@ -44,9 +46,9 @@ function bookingFor(string $id, string $room, string $start = '2026-03-02 09:00'
     );
 }
 
-function plan(string $code, ?PricingPolicy $pricing = null): Plan
+function plan(string $code, ?PricingPolicy $pricing = null, ?CancellationPolicy $cancellation = null): Plan
 {
-    return new Plan(PlanCode::fromString($code), $pricing ?? new ListPrice);
+    return new Plan(PlanCode::fromString($code), $pricing ?? new ListPrice, $cancellation ?? new NoFee);
 }
 
 /**

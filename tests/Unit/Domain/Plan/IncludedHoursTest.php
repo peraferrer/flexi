@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Domain\Booking\Booking;
+use App\Domain\Booking\BookingDateTime;
 use App\Domain\Booking\BookingId;
 use App\Domain\Booking\TimeSlot;
 use App\Domain\Customer\Customer;
@@ -117,6 +118,13 @@ it('ignores the same month of another year', function (): void {
 
 it('does not count other customers\' usage', function (): void {
     consumed($this->bookings, 'x1', 20, customer: 'e2');
+
+    expect(quoteFor($this, '2026-03-10 09:00', '2026-03-10 10:00')->includedHalfHours)->toBe(2);
+});
+
+it('does not count cancelled bookings: cancelling gives the hours back (D77)', function (): void {
+    consumed($this->bookings, 'x1', 20);
+    $this->bookings->find(BookingId::fromString('x1'))?->cancel(BookingDateTime::parse('2026-03-01 09:00'), Money::zero());
 
     expect(quoteFor($this, '2026-03-10 09:00', '2026-03-10 10:00')->includedHalfHours)->toBe(2);
 });

@@ -9,9 +9,8 @@ use App\Domain\Booking\TimeSlot;
 use App\Domain\Room\RoomId;
 
 /**
- * A room is available for a slot when none of its bookings overlaps it (D32, D57).
- * Every booking blocks its slot for now; which ones stop blocking (cancelled) is
- * decided in step 2.
+ * A room is available for a slot when none of its active bookings overlaps it
+ * (D32, D57): cancelled bookings free their slot.
  */
 final readonly class SlotIsAvailable
 {
@@ -20,7 +19,7 @@ final readonly class SlotIsAvailable
     public function isSatisfiedBy(RoomId $room, TimeSlot $slot): bool
     {
         foreach ($this->bookings->forRoom($room) as $booking) {
-            if ($booking->slot()->overlaps($slot)) {
+            if ($booking->isActive() && $booking->slot()->overlaps($slot)) {
                 return false;
             }
         }

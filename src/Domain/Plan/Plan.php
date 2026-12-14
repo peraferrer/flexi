@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Domain\Plan;
 
 use App\Domain\Customer\PlanCode;
+use App\Domain\Plan\Cancellation\CancellationPolicy;
 use App\Domain\Plan\Pricing\PricingPolicy;
 
 /**
@@ -16,6 +17,7 @@ final readonly class Plan
     public function __construct(
         private PlanCode $code,
         private PricingPolicy $pricing,
+        private CancellationPolicy $cancellation,
     ) {}
 
     public function code(): PlanCode
@@ -26,5 +28,10 @@ final readonly class Plan
     public function pricing(): PricingPolicy
     {
         return $this->pricing;
+    }
+
+    public function cancellation(): CancellationPolicy
+    {
+        return $this->cancellation;
     }
 }

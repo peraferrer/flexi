@@ -11,6 +11,8 @@ use App\Application\Customer\RegisterCustomer;
 use App\Application\Room\RegisterRoom;
 use App\Domain\Booking\Specification\SlotIsAvailable;
 use App\Domain\Customer\PlanCode;
+use App\Domain\Plan\Cancellation\NoFee;
+use App\Domain\Plan\Cancellation\NoticeBasedFee;
 use App\Domain\Plan\Plan;
 use App\Domain\Plan\Pricing\IncludedHours;
 use App\Domain\Plan\Pricing\ListPrice;
@@ -68,9 +70,9 @@ final class ApiFactory
     private static function plans(InMemoryBookingRepository $bookings): InMemoryPlanCatalog
     {
         return new InMemoryPlanCatalog(
-            new Plan(PlanCode::fromString('basic'), new ListPrice),
-            new Plan(PlanCode::fromString('pro'), new PercentageDiscount(15)),
-            new Plan(PlanCode::fromString('enterprise'), new IncludedHours($bookings, 10, 10)),
+            new Plan(PlanCode::fromString('basic'), new ListPrice, new NoticeBasedFee(24, 50)),
+            new Plan(PlanCode::fromString('pro'), new PercentageDiscount(15), new NoticeBasedFee(2, 25)),
+            new Plan(PlanCode::fromString('enterprise'), new IncludedHours($bookings, 10, 10), new NoFee),
         );
     }
 

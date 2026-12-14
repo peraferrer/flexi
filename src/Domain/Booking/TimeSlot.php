@@ -6,7 +6,6 @@ namespace App\Domain\Booking;
 
 use App\Domain\Booking\Exception\InvalidTime;
 use DateTimeImmutable;
-use DateTimeZone;
 
 /**
  * A bookable time range on a single day, as a half-open interval [start, end).
@@ -17,8 +16,6 @@ use DateTimeZone;
  */
 final readonly class TimeSlot
 {
-    private const string FORMAT = 'Y-m-d H:i';
-
     private const int OPENS_AT_MINUTE = 8 * 60;
 
     private const int CLOSES_AT_MINUTE = 20 * 60;
@@ -39,8 +36,8 @@ final readonly class TimeSlot
      */
     public static function fromStrings(string $start, string $end): self
     {
-        $startAt = self::parse($start);
-        $endAt = self::parse($end);
+        $startAt = BookingDateTime::parse($start);
+        $endAt = BookingDateTime::parse($end);
 
         if ($startAt->format('Y-m-d') !== $endAt->format('Y-m-d')) {
             throw InvalidTime::because('start and end must be on the same day');
@@ -78,12 +75,12 @@ final readonly class TimeSlot
 
     public function startString(): string
     {
-        return $this->start->format(self::FORMAT);
+        return $this->start->format(BookingDateTime::FORMAT);
     }
 
     public function endString(): string
     {
-        return $this->end->format(self::FORMAT);
+        return $this->end->format(BookingDateTime::FORMAT);
     }
 
     /**
@@ -100,18 +97,6 @@ final readonly class TimeSlot
     public function overlaps(self $other): bool
     {
         return $this->start < $other->end && $other->start < $this->end;
-    }
-
-    private static function parse(string $value): DateTimeImmutable
-    {
-        $parsed = DateTimeImmutable::createFromFormat('!'.self::FORMAT, $value, new DateTimeZone('UTC'));
-
-        // Round-trip check rejects overflowing dates (2026-02-30) and loose formats (9:00).
-        if ($parsed === false || $parsed->format(self::FORMAT) !== $value) {
-            throw InvalidTime::because("\"{$value}\" is not a valid date in the format YYYY-MM-DD HH:MM");
-        }
-
-        return $parsed;
     }
 
     private static function minuteOfDay(DateTimeImmutable $at): int

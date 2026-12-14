@@ -3,9 +3,13 @@
 declare(strict_types=1);
 
 use App\Domain\Booking\Booking;
+use App\Domain\Booking\BookingDateTime;
 use App\Domain\Booking\BookingId;
 use App\Domain\Booking\BookingStatus;
+use App\Domain\Booking\Event\BookingCancelled;
 use App\Domain\Booking\Event\BookingConfirmed;
+use App\Domain\Booking\Exception\AlreadyCancelled;
+use App\Domain\Booking\Exception\TooLateToCancel;
 use App\Domain\Booking\TimeSlot;
 use App\Domain\Customer\CustomerId;
 use App\Domain\Room\RoomId;
@@ -72,4 +76,66 @@ it('records no included hours by default and the ones it is given', function ():
 
     expect(confirmedBooking()->includedHalfHours())->toBe(0)
         ->and($withIncluded->includedHalfHours())->toBe(4);
+});
+
+describe('cancellation (step 2)', function (): void {
+    it('is active and has no fee while confirmed', function (): void {
+        $booking = confirmedBooking();
+
+        expect($booking->isActive())->toBeTrue()
+            ->and($booking->fee())->toBeNull();
+    });
+
+    it('becomes cancelled with its fee and stops being active', function (): void {
+        $booking = confirmedBooking();
+        $booking->cancel(BookingDateTime::parse('2026-03-02 08:00'), Money::fromString('20.00'));
+
+        expect($booking->status())->toBe(BookingStatus::Cancelled)
+            ->and($booking->isActive())->toBeFalse()
+            ->and($booking->fee()?->toString())->toBe('20.00');
+    });
+
+    it('records a BookingCancelled event with its fee', function (): void {
+        $booking = confirmedBooking();
+        $booking->pullEvents();
+        $booking->cancel(BookingDateTime::parse('2026-03-01 08:00'), Money::zero());
+
+        $events = $booking->pullEvents();
+
+        expect($events)->toHaveCount(1)
+            ->and($events[0])->toBeInstanceOf(BookingCancelled::class);
+
+        /** @var BookingCancelled $event */
+        $event = $events[0];
+
+        expect($event->bookingId->toString())->toBe('b1')
+            ->and($event->customerId->toString())->toBe('c1')
+            ->and($event->fee->toString())->toBe('0.00');
+    });
+
+    it('rejects cancelling twice', function (): void {
+        $booking = confirmedBooking();
+        $booking->cancel(BookingDateTime::parse('2026-03-01 08:00'), Money::zero());
+        $booking->cancel(BookingDateTime::parse('2026-03-01 09:00'), Money::zero());
+    })->throws(AlreadyCancelled::class);
+
+    it('knows whether it has started at a given moment (start is inclusive)', function (string $at, bool $started): void {
+        expect(confirmedBooking()->hasStartedBy(BookingDateTime::parse($at)))->toBe($started);
+    })->with([
+        'a minute before' => ['2026-03-02 08:59', false],
+        'at start' => ['2026-03-02 09:00', true],
+        'during' => ['2026-03-02 10:00', true],
+        'after the end' => ['2026-03-02 12:00', true],
+    ]);
+
+    it('rejects cancelling once it has started (spec: too_late)', function (string $at): void {
+        confirmedBooking()->cancel(BookingDateTime::parse($at), Money::zero());
+    })->throws(TooLateToCancel::class)->with(['2026-03-02 09:00', '2026-03-02 10:00']);
+
+    it('exposes the spec error codes', function (): void {
+        $id = BookingId::fromString('b1');
+
+        expect(AlreadyCancelled::withId($id)->errorCode()->code())->toBe('already_cancelled')
+            ->and(TooLateToCancel::withId($id)->errorCode()->code())->toBe('too_late');
+    });
 });

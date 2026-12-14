@@ -855,3 +855,36 @@ con la tarifa; valida horas ≥ 0 y % en 0..100; helper local `consumed()` en su
 
 **Tests** — `composer check`: Pint ✅ · PHPStan max ✅ · Rector ✅ · Pest 256/256 ✅
 (413 assertions) · coverage **100 %**.
+
+### 2026-12-14 · Paso 2 · 5/8 — Cancelación en el dominio
+
+**Qué se hizo** (TDD)
+- 🔴 Rojo: 41 casos nuevos (estados, `Booking::cancel`, `BookingDateTime`, penalidades,
+  slot liberado, horas devueltas). 70 fallos, todos por piezas inexistentes.
+  - Incidente: un dataset con `BookingStatus::Cancelled` (aún inexistente) rompía la
+    **colección** de toda la suite (`DatasetMissing`), no solo ese test. Se pasó a strings
+    + `BookingStatus::from()` para que el rojo sea por test.
+- 🟢 Verde:
+  - `BookingStatus` + `Cancelled`; `canBeCancelled()` y `occupiesSlot()` con `match`
+    exhaustivo (D76).
+  - `Booking`: `isActive()`, `fee(): ?Money`, `hasStartedBy($at)` (inicio inclusivo),
+    `cancel($at, $fee)` con guardas `AlreadyCancelled` / `TooLateToCancel` como invariante;
+    registra `BookingCancelled(bookingId, customerId, fee)` (sin timestamp, D53). `status`
+    deja de ser `readonly` (aggregate rico, D30); el resto sigue `readonly`.
+  - `BookingError` + `NotFound`, `AlreadyCancelled`, `TooLate`. La excepción
+    `BookingNotFound` llega en 6/8 (la lanza el caso de uso).
+  - `BookingDateTime::parse()` extraído de `TimeSlot` sin cambio de comportamiento (tests de
+    `TimeSlot` intactos).
+  - `SlotIsAvailable` e `IncludedHours` ignoran reservas inactivas: cancelar libera el
+    horario y devuelve las horas incluidas (test pendiente del 4/8 incorporado).
+  - `Plan/Cancellation/`: `CancellationPolicy`, `NoticeBasedFee(horas, %)`, `NoFee`. `Plan`
+    suma `cancellation()`; `ApiFactory`: basic (24 h, 50 %), pro (2 h, 25 %), enterprise `NoFee`.
+
+**Bordes cubiertos** — exactamente 24 h → 0; 23:59 h → 50 %; exactamente 2 h → 0; 1:59 h →
+25 %; 25 % de 0.10 = 0.03; `$at` = inicio → too late; un minuto antes → se puede.
+
+**Detalles resueltos por el agente (D68)** — nombre `BookingDateTime`; helper `plan()` con
+`NoFee` por defecto; aviso calculado en minutos entre timestamps UTC.
+
+**Tests** — `composer check`: Pint ✅ · PHPStan max ✅ · Rector ✅ · Pest 297/297 ✅
+(467 assertions) · coverage **100 %**.

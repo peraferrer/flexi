@@ -55,7 +55,8 @@ final readonly class IncludedHours implements PricingPolicy
         $month = $slot->start()->format(self::MONTH);
 
         return array_sum(array_map(
-            static fn (Booking $booking): int => $booking->slot()->start()->format(self::MONTH) === $month
+            static fn (Booking $booking): int => $booking->isActive()
+                && $booking->slot()->start()->format(self::MONTH) === $month
                 ? $booking->includedHalfHours()
                 : 0,
             $this->bookings->forCustomer($customer->id()),

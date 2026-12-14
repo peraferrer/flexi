@@ -2,9 +2,11 @@
 
 declare(strict_types=1);
 
+use App\Domain\Booking\BookingDateTime;
 use App\Domain\Booking\Specification\SlotIsAvailable;
 use App\Domain\Booking\TimeSlot;
 use App\Domain\Room\RoomId;
+use App\Domain\Shared\Money;
 use App\Infrastructure\Persistence\InMemoryBookingRepository;
 
 it('decides availability of a room for a slot', function (string $room, string $start, string $end, bool $available): void {
@@ -28,6 +30,18 @@ it('is satisfied when the room has no bookings', function (): void {
     $specification = new SlotIsAvailable(new InMemoryBookingRepository);
 
     expect($specification->isSatisfiedBy(
+        RoomId::fromString('A'),
+        TimeSlot::fromStrings('2026-03-02 09:00', '2026-03-02 11:00'),
+    ))->toBeTrue();
+});
+
+it('ignores cancelled bookings: cancelling frees the slot', function (): void {
+    $bookings = new InMemoryBookingRepository;
+    $cancelled = bookingFor('b1', 'A');
+    $cancelled->cancel(BookingDateTime::parse('2026-03-01 09:00'), Money::zero());
+    $bookings->save($cancelled);
+
+    expect((new SlotIsAvailable($bookings))->isSatisfiedBy(
         RoomId::fromString('A'),
         TimeSlot::fromStrings('2026-03-02 09:00', '2026-03-02 11:00'),
     ))->toBeTrue();

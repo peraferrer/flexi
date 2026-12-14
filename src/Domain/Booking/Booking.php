@@ -4,11 +4,15 @@ declare(strict_types=1);
 
 namespace App\Domain\Booking;
 
+use App\Domain\Booking\Event\BookingCancelled;
 use App\Domain\Booking\Event\BookingConfirmed;
+use App\Domain\Booking\Exception\AlreadyCancelled;
+use App\Domain\Booking\Exception\TooLateToCancel;
 use App\Domain\Customer\CustomerId;
 use App\Domain\Room\RoomId;
 use App\Domain\Shared\Money;
 use App\Domain\Shared\RecordsDomainEvents;
+use DateTimeImmutable;
 
 /**
  * Aggregate root of a room booking. References room and customer by id (D52).
@@ -17,6 +21,8 @@ final class Booking
 {
     use RecordsDomainEvents;
 
+    private ?Money $fee = null;
+
     private function __construct(
         private readonly BookingId $id,
         private readonly RoomId $roomId,
@@ -24,7 +30,7 @@ final class Booking
         private readonly TimeSlot $slot,
         private readonly int $people,
         private readonly Money $price,
-        private readonly BookingStatus $status,
+        private BookingStatus $status,
         private readonly int $includedHalfHours,
     ) {}
 
@@ -81,6 +87,50 @@ final class Booking
     public function status(): BookingStatus
     {
         return $this->status;
+    }
+
+    public function isActive(): bool
+    {
+        return $this->status->occupiesSlot();
+    }
+
+    /**
+     * Cancellation fee; null while the booking is not cancelled (D73).
+     */
+    public function fee(): ?Money
+    {
+        return $this->fee;
+    }
+
+    /**
+     * The start is inclusive: at the start time it is too late to cancel.
+     */
+    public function hasStartedBy(DateTimeImmutable $at): bool
+    {
+        return $at >= $this->slot->start();
+    }
+
+    /**
+     * The fee comes already computed by the customer's plan, so Booking does not depend
+     * on the Plan module (D80). The use case checks the rules in spec order first; these
+     * guards keep the aggregate consistent on their own.
+     *
+     * @throws AlreadyCancelled
+     * @throws TooLateToCancel
+     */
+    public function cancel(DateTimeImmutable $at, Money $fee): void
+    {
+        if (! $this->status->canBeCancelled()) {
+            throw AlreadyCancelled::withId($this->id);
+        }
+
+        if ($this->hasStartedBy($at)) {
+            throw TooLateToCancel::withId($this->id);
+        }
+
+        $this->status = BookingStatus::Cancelled;
+        $this->fee = $fee;
+        $this->record(new BookingCancelled($this->id, $this->customerId, $fee));
     }
 
     /**
