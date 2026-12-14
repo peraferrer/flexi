@@ -438,3 +438,38 @@ se agrega en el paso 2, cuando exista `cancelled`.
 
 **Tests** — `composer check`: Pint ✅ · PHPStan max ✅ · Rector ✅ · Pest 126/126 ✅
 (225 assertions) · coverage **100 %**.
+
+### 2026-12-14 · Paso 1 · 5/8 — Decisiones de persistencia, disponibilidad, precio y eventos
+
+| # | Decisión | Elegida | Alternativas descartadas | Motivo |
+|---|----------|---------|--------------------------|--------|
+| D56 · R1 | Repo cuando no encuentra | **`find(): ?Entity`**; el caso de uso lanza `*NotFound` | `get()` que lanza; ambos | El caso de uso controla el orden de errores (D32); el repo no conoce reglas de negocio |
+| D57 · R2 | Detección de cruces | **Repo filtra por sala (`forRoom`), `SlotIsAvailable` decide** con `TimeSlot::overlaps()` | Repo con consulta `overlapping()` | La regla queda en el dominio, sin duplicarse; en una DB real `forRoom` sería una consulta indexada por sala y día |
+| D58 · R3 | Firma de `PricingPolicy` | **`price(Room, Customer, TimeSlot): Money`** | `price(Room, TimeSlot)`; Parameter Object `PriceRequest` | El requisito es **real** (el spec del paso 2 hace depender el precio del plan): evita modificar la interfaz y sus implementaciones en el paso 2. No es anticipar un requisito imaginario (ver D55) |
+| D59 · R4 | Publicador de eventos | **Solo acumula** (`InMemoryDomainEventPublisher`) | Dispatcher con suscriptores (Observer) ya | Hoy nadie consume eventos; el Observer llega con los avisos del paso 3 (mismo criterio que D53) |
+
+### 2026-12-14 · Paso 1 · 5/8 — Repositorios, `SlotIsAvailable`, `ListPrice`, eventos
+
+**Qué se hizo** (TDD)
+- 🔴 Rojo: tests de los 3 repos InMemory (puerto implementado, `find` → `null` si falta,
+  `forRoom` filtra por sala en orden de inserción), `SlotIsAvailable` (6 casos + sala
+  vacía), `ListPrice` (precios del spec: 40.00, 30.00, 1.73; y 8 h → 160.00) y el
+  publicador. Fallaron por clases inexistentes.
+- 🟢 Verde:
+  - Puertos en Domain (D36): `RoomRepository`, `CustomerRepository`, `BookingRepository`
+    (`find`, `save`, `forRoom`); adapters `Infrastructure\Persistence\InMemory*Repository`.
+  - `Domain\Booking\Specification\SlotIsAvailable` (D32, D57).
+  - `Domain\Booking\Pricing\PricingPolicy` (`price(Room, Customer, TimeSlot)`, D58) +
+    `ListPrice` (`hourlyRate × halfHours / 2` vía `Money::multiplyByFraction`).
+  - Puerto `Application\Port\DomainEventPublisher` + `InMemoryDomainEventPublisher` (D59).
+
+**Patrones** — Repository (Port & Adapter), Specification, Strategy (`PricingPolicy`,
+una sola estrategia por ahora), Domain Event publisher.
+
+**Ajuste de tests** — El helper `bookingFor()` vivía en un archivo y lo usaban tres:
+funcionaba con la suite completa pero fallaba al correr un archivo suelto. Se movió a
+`tests/Pest.php` (helpers compartidos).
+
+**Gate** — Pint reordenó imports y quitó uno sin uso (generado por script); se aplicó
+`lint:fix`. `composer check`: Pint ✅ · PHPStan max ✅ · Rector ✅ · Pest 148/148 ✅
+(251 assertions) · coverage **100 %**.
