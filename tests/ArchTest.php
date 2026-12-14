@@ -27,3 +27,7 @@ arch('domain and application classes are final')
 arch('env() is only read inside config/')
     ->expect('env')
     ->not->toBeUsedIn('App');
+
+arch('domain ports are interfaces')
+    ->expect(App\Domain\Customer\PlanCatalog::class)
+    ->toBeInterface();

@@ -239,3 +239,46 @@ para valores ≥ 0. Cubre los dos casos del spec que el float rompe: `1.15 × 3/
 
 **Tests** — `composer check`: Pint ✅ · PHPStan max ✅ · Rector ✅ · Pest 39/39 ✅
 (52 assertions) · coverage **100 %** (`Money` 100 %). El gate de coverage quedó activo.
+
+### 2026-12-14 · Paso 1 · 2/8 — Decisiones sobre identificadores
+
+| # | Decisión | Elegida | Alternativas descartadas | Motivo |
+|---|----------|---------|--------------------------|--------|
+| D44 | Tipo de los IDs (`RoomId`, `CustomerId`, `BookingId`) | **string** (VO) | `int`; string + surrogate `int` en repos | **Lo impone el spec**: `cancel(string $bookingId)`, sala `'A'` en los ejemplos, y `duplicate_id` implica IDs asignados por el cliente (con autoincremental no podría haber duplicados) |
+| D45 | Código compartido entre IDs | **Trait `StringIdentifier`** | Clase base abstracta `StringId`; duplicar | Sin herencia: cada ID sigue `final` y es un tipo distinto (`RoomId::equals(CustomerId)` es error de tipos) |
+| D46 | Normalización de IDs/códigos (`trim`, minúsculas) | **No normalizar en el dominio** (`'PRO'` ≠ `'pro'` → `unknown_plan`) | Normalizar en dominio; normalizar en `Api` | **No está especificado**; normalizar en silencio puede ocultar errores del cliente |
+
+**Postura del usuario para un escenario real** (a defender en la entrevista):
+- **IDs numéricos**: en un sistema real se inclina por IDs numéricos. Gracias al VO (D28),
+  cambiar la representación interna no impacta al dominio ni a los casos de uso.
+- **Normalización como regla de negocio**: el formato de un identificador (mayúsculas,
+  espacios, longitud, caracteres válidos) es una **definición de negocio** → debería vivir
+  en el dominio, dentro del VO, y no en la frontera. Acá no se implementa porque el spec
+  no la define.
+
+### 2026-12-14 · Paso 1 · 2/8 — Identificadores, `Capacity`, `PlanCatalog`
+
+**Qué se hizo** (TDD)
+- 🔴 Rojo: tests de IDs (dataset sobre `RoomId`, `CustomerId`, `BookingId`, `PlanCode`),
+  `Capacity`, `InMemoryPlanCatalog` y arch test (`PlanCatalog` es interfaz). Fallaron por
+  clases inexistentes.
+- 🟢 Verde: trait `Domain\Shared\StringIdentifier` (no vacío, sin normalizar, `equals`
+  por valor) usado por los 4 VOs; `Capacity` (≥ 1); puerto `Domain\Customer\PlanCatalog`;
+  adapter `Infrastructure\Catalog\InMemoryPlanCatalog` (planes por constructor).
+
+**Patrones** — Value Object; trait para comportamiento compartido sin herencia (D45);
+Port (interfaz en Domain) + Adapter (InMemory en Infrastructure), base del Registry de
+planes del paso 2.
+
+**Tests destacados** — `RoomId::equals(CustomerId)` lanza `TypeError` (tipos distintos,
+objetivo de D28); `'PRO'` ≠ `'pro'` y `'a'` ≠ `'a '` (D46).
+
+**Incidente** — Un loop de shell usó la variable `path`; en zsh está ligada a `PATH`, así
+que pisó el PATH y fallaron los comandos siguientes. Se rehízo con otro nombre. Lección:
+no usar `path` como variable en zsh.
+
+**Review menor** — Rector pidió `::class` en vez de string en el arch test; se renombró el
+test para no prometer más de lo que verifica.
+
+**Tests** — `composer check`: Pint ✅ · PHPStan max ✅ · Rector ✅ · Pest 65/65 ✅
+(93 assertions) · coverage **100 %**.
