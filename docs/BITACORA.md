@@ -888,3 +888,29 @@ con la tarifa; valida horas ≥ 0 y % en 0..100; helper local `consumed()` en su
 
 **Tests** — `composer check`: Pint ✅ · PHPStan max ✅ · Rector ✅ · Pest 297/297 ✅
 (467 assertions) · coverage **100 %**.
+
+### 2026-12-14 · Paso 2 · 6/8 — Caso de uso `CancelBooking`
+
+**Qué se hizo** (TDD)
+- 🔴 Rojo: 24 casos nuevos (errores sueltos, orden con errores simultáneos, fee por plan,
+  efectos, `BookingView.fee`). Fallaron por `CancelBooking` inexistente y `fee` ausente.
+- 🟢 Verde:
+  - `CancelBookingCommand(bookingId, at)` con primitivos (D75: el parseo dentro del caso de uso).
+  - `CancelBooking::handle(): Money` — orden explícito: find (vacío/inexistente →
+    `BookingNotFound`) → `canBeCancelled` → `BookingDateTime::parse($at)` → `hasStartedBy`
+    → fee vía `customer → plan → cancellation()` → `booking->cancel()` → save → publish.
+  - `BookingNotFound::withId(string)` con id crudo (como `RoomNotFound`, D62).
+  - Cliente de la reserva inexistente → `LogicException` (bug interno, no código del spec).
+  - `BookingView` + `?string $fee` (null salvo cancelada, D73).
+
+**Orden verificado con pares simultáneos** — not_found antes que invalid_time;
+already_cancelled antes que invalid_time y too_late; invalid_time antes que too_late.
+
+**Fee** — se calcula sobre el precio de la reserva (con el descuento del plan ya
+aplicado): pro 25 % de 28.30 = 7.08. Fallar no guarda ni publica nada.
+
+**Incidente menor** — quedó un FQN inline (`\DateTimeImmutable`) que ni Pint ni Rector
+corrigen; se cambió por `use`. Ya estaba registrado como lección en el paso 1.
+
+**Tests** — `composer check`: Pint ✅ · PHPStan max ✅ · Rector ✅ · Pest 320/320 ✅ ·
+coverage **100 %**.

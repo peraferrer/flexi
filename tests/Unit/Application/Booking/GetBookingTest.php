@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 use App\Application\Booking\BookingView;
 use App\Application\Booking\GetBooking;
+use App\Domain\Booking\BookingDateTime;
+use App\Domain\Shared\Money;
 use App\Infrastructure\Persistence\InMemoryBookingRepository;
 
 it('returns a read model with formatted data (D61)', function (): void {
@@ -19,7 +21,20 @@ it('returns a read model with formatted data (D61)', function (): void {
         ->and($view?->end)->toBe('2026-03-02 11:00')
         ->and($view?->people)->toBe(2)
         ->and($view?->status)->toBe('confirmed')
-        ->and($view?->price)->toBe('40.00');
+        ->and($view?->price)->toBe('40.00')
+        ->and($view?->fee)->toBeNull();
+});
+
+it('shows the fee only once the booking is cancelled (D73)', function (): void {
+    $bookings = new InMemoryBookingRepository;
+    $booking = bookingFor('b1', 'A');
+    $booking->cancel(BookingDateTime::parse('2026-03-02 08:00'), Money::fromString('20.00'));
+    $bookings->save($booking);
+
+    $view = (new GetBooking($bookings))->handle('b1');
+
+    expect($view?->status)->toBe('cancelled')
+        ->and($view?->fee)->toBe('20.00');
 });
 
 it('returns null for unknown or blank ids', function (string $id): void {
