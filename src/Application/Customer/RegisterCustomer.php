@@ -9,8 +9,8 @@ use App\Domain\Customer\CustomerId;
 use App\Domain\Customer\CustomerRepository;
 use App\Domain\Customer\Exception\CustomerAlreadyExists;
 use App\Domain\Customer\Exception\UnknownPlan;
-use App\Domain\Customer\PlanCatalog;
 use App\Domain\Customer\PlanCode;
+use App\Domain\Plan\PlanCatalog;
 
 final readonly class RegisterCustomer
 {

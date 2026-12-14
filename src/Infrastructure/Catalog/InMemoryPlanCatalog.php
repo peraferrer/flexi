@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Infrastructure\Catalog;
 
-use App\Domain\Customer\PlanCatalog;
 use App\Domain\Customer\PlanCode;
+use App\Domain\Plan\PlanCatalog;
 use Override;
 
 final readonly class InMemoryPlanCatalog implements PlanCatalog

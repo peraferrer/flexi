@@ -2,7 +2,9 @@
 
 declare(strict_types=1);
 
-namespace App\Domain\Customer;
+namespace App\Domain\Plan;
+
+use App\Domain\Customer\PlanCode;
 
 /**
  * Plans the business offers. New plans are registered, not coded into existing

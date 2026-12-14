@@ -2,8 +2,8 @@
 
 declare(strict_types=1);
 
-use App\Domain\Customer\PlanCatalog;
 use App\Domain\Customer\PlanCode;
+use App\Domain\Plan\PlanCatalog;
 use App\Infrastructure\Catalog\InMemoryPlanCatalog;
 
 it('implements the domain PlanCatalog port', function (): void {

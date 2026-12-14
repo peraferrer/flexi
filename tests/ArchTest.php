@@ -29,7 +29,7 @@ arch('env() is only read inside config/')
     ->not->toBeUsedIn('App');
 
 arch('domain ports are interfaces')
-    ->expect(App\Domain\Customer\PlanCatalog::class)
+    ->expect(App\Domain\Plan\PlanCatalog::class)
     ->toBeInterface();
 
 arch('business rule violations extend the domain base exception')
@@ -64,3 +64,9 @@ test('every module error enum (*Error) implements ErrorCode', function (): void 
 arch('the Api facade does not depend on Laravel (D27)')
     ->expect(App\Api::class)
     ->not->toUse('Illuminate');
+
+arch('no domain module depends on the Plan module: it sits on top of them (D80)')
+    ->expect('App\\Domain\\Booking')->not->toUse('App\\Domain\\Plan')
+    ->and('App\\Domain\\Room')->not->toUse('App\\Domain\\Plan')
+    ->and('App\\Domain\\Customer')->not->toUse('App\\Domain\\Plan')
+    ->and('App\\Domain\\Shared')->not->toUse('App\\Domain\\Plan');

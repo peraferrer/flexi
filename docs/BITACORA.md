@@ -658,3 +658,120 @@ lo descartado por sobrediseño.
 - Variables de zsh (`path`), Pint vs Rector, salida JSON de `laravel/pao`.
 - El agente hizo el primer commit sin OK explícito → regla D23/D24.
 - Decidir detalles chicos con el mismo rigor que la arquitectura → regla D68.
+
+---
+
+## Paso 2 del reto — Planes y cancelación
+
+### 2026-12-14 · Paso 2 — Ambigüedades del spec
+
+| # | Ambigüedad | Elegida | Alternativa descartada | Motivo |
+|---|------------|---------|------------------------|--------|
+| D72 · A1 | Consumo de horas incluidas de enterprise | **Por media hora** (9,5 h usadas + reserva de 1 h → 0,5 h incluida + 0,5 h excedente) | Solo horas enteras | Coherente con "las medias horas cuentan" (paso 1) y con `halfHours()` como unidad de precio |
+| D73 · A3 | `fee` en `booking()` | **Solo en reservas canceladas** | Siempre (`'0.00'` o `null`) | El spec lo muestra "al cancelar"; una confirmada conserva la forma del paso 1 |
+| D74 · A4 | Formato de `$at` en `cancel()` | **`AAAA-MM-DD HH:MM` estricto, cualquier hora y minuto** | Mismas reglas que las reservas (08–20, :00/:30) | Las reglas de horario son de la reserva, no del momento de cancelar |
+
+**A2 (`$at` mal formado)** — en discusión: el usuario preguntó si lanzar una excepción
+respeta la firma del Notion (`cancel(...): array` → `['ok' => true, 'fee' => …]` o
+`['ok' => false, 'error' => '…']`).
+
+| # | Ambigüedad | Elegida | Alternativas descartadas | Motivo |
+|---|------------|---------|--------------------------|--------|
+| D75 · A2 | `$at` mal formado en `cancel()` | **`['ok' => false, 'error' => 'invalid_time']`**. Orden: `booking_not_found` → `already_cancelled` → `invalid_time` → `too_late` | Excepción (input corrupto); nuevo código `invalid_at` | La firma del Notion promete **siempre un array**; `Api` es "como si fuera la capa HTTP", donde un input mal formado devuelve error con cuerpo (400/422), no un crash. `invalid_time` ya existe en el spec y significa exactamente "fecha inválida": no se inventa vocabulario |
+
+**Revisión de la recomendación** — El agente había recomendado la excepción por coherencia
+con D62/D69. Al preguntar el usuario si eso respetaba la firma del Notion, se reconoció que
+**no**: rompe la promesa de devolver siempre un array. Se cambió la recomendación.
+
+**Principio de contrato de `Api` (une D62, D69 y D75)**
+> Si un código del spec describe el problema, se usa ese código. Si ninguno lo describe,
+> es input corrupto y se lanza una excepción.
+
+| Caso | Código que lo describe | Resultado |
+|---|---|---|
+| `$at` mal formado en `cancel()` | `invalid_time` | array con error (D75) |
+| Plan vacío en `addCustomer()` | `unknown_plan` | array con error (D69) |
+| Sala/cliente vacío en `book()` | `room_not_found` / `customer_not_found` | array con error (D62) |
+| `bookingId`/`customerId` vacío como identidad propia | ninguno | excepción (D62, D69) |
+
+Se incorporará al README en el cierre del paso 2.
+
+### 2026-12-14 · Paso 2 — Decisiones de patrones
+
+| # | Decisión | Elegida | Alternativas descartadas | Motivo |
+|---|----------|---------|--------------------------|--------|
+| D76 · B2 | Estados de la reserva (`confirmed` → `cancelled`; en el paso 3, `paid`) | **Enum `BookingStatus` con reglas de transición**; `Booking::cancel()` las usa | Patrón State (una clase por estado) | Ver abajo |
+| D77 · B3 | Cuenta de horas incluidas de enterprise | **Derivar de las reservas**: cada reserva guarda las medias horas incluidas que consumió; el uso del mes = suma de las reservas activas del cliente en ese mes | Saldo mensual por cliente (`IncludedHoursBalance`) | Sin estado extra que sincronizar: cancelar "devuelve" las horas solo, porque la reserva cancelada deja de sumar |
+| D78 · B4 | Resultado de `PricingPolicy` | **VO `Quote(price, includedHalfHours)`** | Servicio aparte solo para enterprise; recalcular al cancelar | Cualquier plan informa su desglose sin que `BookRoom` conozca a enterprise. **Cambia la interfaz de D58 una vez** (y `ListPrice`): D58 anticipó al cliente pero no el desglose. El servicio aparte violaría Open/Closed; recalcular es frágil |
+
+**Por qué no el patrón State (D76)** — State conviene cuando cada estado tiene
+**comportamiento propio distinto** (algoritmos diferentes, efectos al entrar/salir de un
+estado, muchas transiciones). Acá:
+- Hay 3 estados (con `paid` en el paso 3) y las transiciones son triviales:
+  `confirmed → cancelled`, `confirmed → paid`, `paid → cancelled`.
+- El único "comportamiento" por estado es **permitir o no** una acción. Eso es una tabla de
+  transiciones, no un algoritmo.
+- Con State serían 3 clases casi vacías y la lógica repartida entre ellas; con el enum,
+  las reglas se leen en un solo lugar y PHPStan verifica que un `match` cubra todos los casos.
+
+**Cuándo se cambiaría a State**: si los estados ganaran comportamiento propio (por ejemplo,
+penalidades o precios que dependan del estado, efectos al entrar en un estado) o si
+aparecieran muchos estados más (`pending`, `refunded`, `no_show`…).
+
+**B1 (modelado de planes)** — el usuario se inclina por la composición de estrategias y
+pidió validar que cumpla "sumar planes nuevos sin tocar los que ya existen".
+
+| # | Decisión | Elegida | Alternativas descartadas | Motivo |
+|---|----------|---------|--------------------------|--------|
+| D79 · B1 | Modelado de planes | **Plan = composición de estrategias parametrizadas**: `Plan(code, PricingPolicy, CancellationPolicy)`; estrategias reutilizables `ListPrice`, `PercentageDiscount(%)`, `IncludedHours(usage, horas, %)`, `NoticeBasedFee(horas, %)`, `NoFee`; `PlanCatalog` evoluciona a Registry (`get(PlanCode): Plan`, D40) | Una clase por plan; dos registros separados | Cumple con fuerza "sumar planes nuevos sin tocar los que ya existen" (validado abajo); basic y pro comparten la forma de la regla de cancelación sin duplicarla |
+
+**Validación del requisito de Open/Closed (D79)**
+
+| Escenario | Qué se toca | ¿Modifica clases existentes? |
+|---|---|---|
+| Plan nuevo con reglas conocidas | Una línea de registro en `ApiFactory` | No; cero clases nuevas |
+| Plan nuevo con regla nueva | Una estrategia nueva + registro | No |
+| Cambiar condiciones de un plan | Un número en el registro | No |
+| Regla que necesita datos que la firma no recibe | Se inyectan por constructor (como `IncludedHours` recibe el uso mensual) | No |
+
+Matices para defenderlo:
+- El registro del Composition Root se edita en cualquier opción: Open/Closed aplica a las
+  clases con comportamiento; `ApiFactory` es configuración.
+- `PlanCatalog` se amplía una vez (`get()`), evolución anticipada en D40.
+- **Criterio de estabilidad de la firma**: datos de la reserva por parámetro, dependencias
+  por constructor. El límite real es una regla que necesite cambiar la firma.
+
+| # | Decisión | Elegida | Alternativas descartadas | Motivo |
+|---|----------|---------|--------------------------|--------|
+| D80 · M1 | Ubicación de `Plan`, `PlanCatalog` y estrategias | **Nuevo módulo `Domain/Plan/`** (`Plan`, `PlanCatalog`, `Pricing/`, `Cancellation/`); se mueven `PlanCatalog` (desde Customer), `PricingPolicy` y `ListPrice` (desde Booking) | Todo dentro de Booking; `PlanCatalog` en Customer + registro aparte en Booking | Si `PlanCatalog` devolviera un `Plan` (que usa Booking) desde Customer, habría ciclo Customer ↔ Booking. En `Domain/Plan` las reglas comerciales quedan juntas; Plan depende de Booking/Room/Customer y **ningún módulo de dominio depende de Plan** (arch test). Para no crear el ciclo por otro lado, `Booking` no conoce `Quote` ni `CancellationPolicy`: recibe precio, horas incluidas y fee ya calculados |
+
+### 2026-12-14 · Paso 2 — Plan aprobado
+
+Plan armado en Plan Mode con la skill `feature-plan`; copia en
+[`docs/plans/paso-2-planes-y-cancelacion.md`](plans/paso-2-planes-y-cancelacion.md).
+8 pasos TDD: refactor a `Domain/Plan` → `Money` + `Quote` → `Plan` en `BookRoom` →
+estrategias de precio → cancelación en el dominio → `CancelBooking` → `Api::cancel` +
+smoke → cierre con review.
+
+### 2026-12-14 · Paso 2 · 1/8 — Refactor: módulo `Domain/Plan`
+
+**Qué se hizo** — Refactor sin cambio de comportamiento (tests verdes antes y después):
+`git mv` de `Customer/PlanCatalog` → `Plan/PlanCatalog`, `Booking/Pricing/{PricingPolicy,
+ListPrice}` → `Plan/Pricing/`, y su test. Imports actualizados en 10 archivos (casos de
+uso, `ApiFactory`, `InMemoryPlanCatalog`, tests, arch test).
+
+**Arch test nuevo** — ningún módulo de dominio (Booking, Room, Customer, Shared) usa
+`App\Domain\Plan` (D80).
+
+**Hallazgo: regla de arquitectura vacía** — La primera versión,
+`expect([...array de namespaces...])->not->toUse('App\Domain\Plan')`, **pasaba aunque
+hubiera una violación**. Un test de sondeo con una clase "filtrada" mostró que en Pest
+`not->toUse` sobre un array de namespaces no verifica nada, mientras que con un namespace
+suelto sí. Se reescribió con `->and()` encadenado (forma ya validada en el paso 1) y se
+validó contra violaciones reales: detecta la de Customer (tercer eslabón). La otra regla
+con array (`classes()->toBeFinal()`) sí funcionaba (validada con una clase no final).
+**Lección**: toda regla de arquitectura nueva se valida contra una violación real antes de
+darla por buena; un verde puede ser vacío.
+
+**Tests** — `composer check`: Pint ✅ · PHPStan max ✅ · Rector ✅ · Pest 212/212 ✅ ·
+coverage **100 %**.

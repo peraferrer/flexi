@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Domain\Booking\Pricing;
+namespace App\Domain\Plan\Pricing;
 
 use App\Domain\Booking\TimeSlot;
 use App\Domain\Customer\Customer;

@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-use App\Domain\Booking\Pricing\ListPrice;
-use App\Domain\Booking\Pricing\PricingPolicy;
 use App\Domain\Booking\TimeSlot;
 use App\Domain\Customer\Customer;
 use App\Domain\Customer\CustomerId;
 use App\Domain\Customer\PlanCode;
+use App\Domain\Plan\Pricing\ListPrice;
+use App\Domain\Plan\Pricing\PricingPolicy;
 use App\Domain\Room\Capacity;
 use App\Domain\Room\Room;
 use App\Domain\Room\RoomId;
