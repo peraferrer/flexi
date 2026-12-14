@@ -121,8 +121,9 @@ Pasos chicos: un plan por paso del reto (o sub-paso); no mezclar features en un 
 
 ## Testing
 
-- Pest 4. `tests/Unit/` por clase de dominio/aplicación; `tests/Feature/` (smoke) contra
-  `App\Api`, replicando los ejemplos del Notion (`tests/Feature/Paso1Test.php`, etc.).
+- Pest 4. `tests/Unit/` por clase de dominio/aplicación; `tests/Smoke/` contra `App\Api`
+  **sin bootear Laravel** (D65), replicando los ejemplos del Notion (`tests/Smoke/Paso1Test.php`, etc.).
+  `tests/Feature/` solo para lo que necesita el framework (ej. `/up`).
 - Cada regla del spec y cada código de error tiene al menos un test; también los bordes
   (20:00 como fin, reservas contiguas, redondeo `1.15 × 1.5 = 1.73`, orden de errores).
 - Arch tests (`tests/ArchTest.php`): Domain sin Illuminate, `strict_types` global,

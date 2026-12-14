@@ -11,7 +11,6 @@ use App\Domain\Customer\CustomerId;
 use App\Domain\Customer\Exception\CustomerAlreadyExists;
 use App\Domain\Customer\Exception\CustomerNotFound;
 use App\Domain\Customer\Exception\UnknownPlan;
-use App\Domain\Customer\PlanCode;
 use App\Domain\Room\Capacity;
 use App\Domain\Room\Exception\InvalidPeople;
 use App\Domain\Room\Exception\RoomAlreadyExists;
@@ -31,7 +30,7 @@ it('exposes the spec error code and a helpful message', function (DomainRuleViol
     'invalid people' => [fn (): InvalidPeople => InvalidPeople::forCapacity(7, Capacity::of(6)), 'invalid_people', '7'],
     'customer not found' => [fn (): CustomerNotFound => CustomerNotFound::withId('c9'), 'customer_not_found', 'c9'],
     'duplicate customer' => [fn (): CustomerAlreadyExists => CustomerAlreadyExists::withId(CustomerId::fromString('c1')), 'duplicate_id', 'c1'],
-    'unknown plan' => [fn (): UnknownPlan => UnknownPlan::withCode(PlanCode::fromString('gold')), 'unknown_plan', 'gold'],
+    'unknown plan' => [fn (): UnknownPlan => UnknownPlan::withCode('gold'), 'unknown_plan', 'gold'],
 ]);
 
 it('uses the same duplicate_id code in every module (D51 trade-off)', function (): void {

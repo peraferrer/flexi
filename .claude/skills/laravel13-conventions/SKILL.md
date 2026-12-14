@@ -16,6 +16,7 @@ description: Cómo usar Laravel 13 en Flexi sin acoplar el dominio (contenedor, 
   constructor (no `config()` dentro de Domain/Application).
 - Sin facades ni helpers globales en Domain/Application. En Infrastructure, preferir
   inyección de contratos (`Illuminate\Contracts\...`) sobre facades.
-- Tests: Unit sin bootear Laravel (rápidos); Feature (smoke) extienden `Tests\TestCase`.
+- Tests: Unit y Smoke (`tests/Smoke/`, contra `App\Api`) **sin bootear Laravel** (D65);
+  `tests/Feature/` extiende `Tests\TestCase` solo para lo que necesita el framework.
 - Comandos `php artisan` requieren aprobación (ver `.claude/settings.json`).
 - No usar base de datos, Eloquent ni migraciones para el dominio: todo en memoria.

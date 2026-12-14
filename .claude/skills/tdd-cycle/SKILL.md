@@ -10,7 +10,7 @@ Por cada paso del plan:
 1. **Rojo** — escribir el/los test(s) primero.
    - Unit (`tests/Unit/<Capa>/<Clase>Test.php`): una regla por test, nombres en lenguaje
      de negocio: `it('rejects bookings that end after 20:00')`.
-   - Smoke (`tests/Feature/PasoNTest.php`): contra `App\Api`, replicar ejemplos del Notion.
+   - Smoke (`tests/Smoke/PasoNTest.php`): contra `App\Api`, sin Laravel, replicar ejemplos del Notion.
    - Usar `dataset()` para tablas de casos (horarios inválidos, redondeos, planes).
    - Correr `vendor/bin/pest --filter=<nombre>` y **confirmar que falla por la razón
      correcta** (no por un error de sintaxis o clase faltante no relacionada).

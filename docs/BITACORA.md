@@ -599,3 +599,62 @@ de `$deps`; mapeo `BookingView` → array dentro de `Api`.
 
 **Tests** — `composer check`: Pint ✅ · PHPStan max ✅ · Rector ✅ · Pest 198/198 ✅
 (325 assertions) · coverage **100 %**.
+
+### 2026-12-14 · Paso 1 · 8/8 — Code review y cierre
+
+**Review** — dos fuentes complementarias:
+- `/code-review high` sobre `7018f94..HEAD` (en background): 2 hallazgos **importantes**.
+- Skill `review-checklist` (spec, diseño, PHP 8.3, tests, seguridad), hecha en paralelo y
+  verificada con código: 4 hallazgos, uno coincidente con la review.
+- `/security-review` **no** se corrió: el paso 1 no tiene I/O externo, pagos ni secretos;
+  queda para el paso 3, como exige `CLAUDE.md`.
+
+| # | Sev. | Hallazgo | Fuente | Resolución |
+|---|------|----------|--------|------------|
+| 1 | 🔴 | `addCustomer('c2', '')` lanzaba `InvalidArgumentException` en vez de `unknown_plan`: `respond()` solo captura `DomainRuleViolation`. Igual con ids vacíos de cliente/reserva | code-review | **D69** (usuario) |
+| 2 | 🔴 | Overflow en `Money`: tarifas enormes → `TypeError`; tarifa grande aceptada + `book()` de 8 h → `TypeError` desde `Api::book` | code-review + checklist | **D70** (usuario) |
+| 3 | 🟡 | Regex de `Money` con `$` aceptaba `"20.00\n"` | checklist | `\z` + test (agente, D68) |
+| 4 | 🟡 | `CLAUDE.md` y 3 skills apuntaban a `tests/Feature/` para smoke | checklist | Actualizados (agente, D68) |
+| 5 | ⚪ | Restos del skeleton de Laravel (User, migraciones, DB, welcome) | checklist | **D71** (usuario) |
+
+| # | Decisión | Elegida | Alternativas descartadas | Motivo |
+|---|----------|---------|--------------------------|--------|
+| D69 | Inputs vacíos en métodos de `Api` que devuelven array | **Plan `''` → `unknown_plan`; ids vacíos de cliente/reserva siguen lanzando** (D62), documentado en el README | Mapear todo a códigos del spec; nuevo código `invalid_input` | Un plan vacío no está en el catálogo: `unknown_plan` es correcto. Para ids vacíos el spec no tiene código; inventar uno extendería el contrato |
+| D70 | Overflow de `Money` | **Tope de 12 dígitos enteros** en `fromString` + **guarda de overflow** en `multiplyByFraction` (ambos `InvalidArgumentException`) | Solo guarda; `bcmath` | Con el tope, tarifa × 16 medias horas no desborda; `bcmath` revertiría D29 |
+| D71 | Limpieza del skeleton | **Diferida al cierre del reto** | Limpiar ahora | No rompe nada; no mezclar cambio de alcance con fixes |
+
+**TDD de los fixes** — 🔴 13 tests nuevos (8 fallaron por la razón esperada) → 🟢.
+Casos: `"20.00\n"`, 13 dígitos, monto absurdo, `PHP_INT_MAX × 3/2`, tarifa máxima × 8 h =
+`7999999999999.92`, plan vacío vía unidad y vía fachada, ids vacíos como input corrupto.
+**Límite conocido**: la guarda calcula `2 × numerator`, que desbordaría con numeradores
+> `PHP_INT_MAX / 2`; hoy los numeradores son chicos e internos (medias horas, porcentajes).
+
+**README** — Sección "Decisiones técnicas" completa: arquitectura, patrones y dónde se
+usan, dinero, tiempo, errores (tabla de códigos por módulo), contrato ante input inválido,
+lo descartado por sobrediseño.
+
+### Resumen del paso 1
+
+| Métrica | Valor |
+|---|---|
+| Clases de producción (Domain + Application + Infrastructure + Api) | 52 |
+| Archivos de test | 22 |
+| Tests / assertions | 211 / 340 |
+| Coverage | 100 % |
+| PHPStan | nivel max, 0 errores, sin ignores ni baseline |
+| Decisiones registradas | D25–D71 (47 en el paso 1) |
+| Commits del paso | 8 (+ el de cierre) |
+
+**Qué funcionó**
+- Decidir patrones con opciones + recomendación y que el usuario elija; el usuario
+  cuestionó varias recomendaciones y en 3 casos el agente retiró argumentos débiles
+  (D55 aforo, D67 `Bootstrap/`, `ErrorCode` central).
+- TDD estricto con "rojo por la razón correcta" y arch tests validados contra
+  violaciones reales.
+- PHPStan max como revisor: detectó lógica inútil (`isActive()`) y tipos irresolubles.
+- Review doble (code-review + checklist propio): encontraron cosas distintas.
+
+**Fricciones**
+- Variables de zsh (`path`), Pint vs Rector, salida JSON de `laravel/pao`.
+- El agente hizo el primer commit sin OK explícito → regla D23/D24.
+- Decidir detalles chicos con el mismo rigor que la arquitectura → regla D68.

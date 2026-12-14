@@ -22,7 +22,7 @@ Nunca implementar sin plan aprobado. Flujo:
 - Patrones aplicados y motivo
 ### Casos de test
 - Unit: <clase> → <caso> (uno por regla + bordes)
-- Smoke (Feature contra App\Api): ejemplos del Notion, tabla completa
+- Smoke (`tests/Smoke/`, contra App\Api, sin Laravel): ejemplos del Notion, tabla completa
 ### Riesgos / decisiones abiertas
 ### Pasos de implementación (chicos, cada uno termina en `composer check` verde)
 ```

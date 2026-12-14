@@ -94,6 +94,7 @@ describe('addCustomer()', function (): void {
 
     it('rejects unknown plans and duplicate ids', function (): void {
         expect($this->api->addCustomer('c2', 'gold'))->toBe(['ok' => false, 'error' => 'unknown_plan'])
+            ->and($this->api->addCustomer('c3', ''))->toBe(['ok' => false, 'error' => 'unknown_plan'])
             ->and($this->api->addCustomer('c1', 'pro'))->toBe(['ok' => false, 'error' => 'duplicate_id']);
     });
 });
@@ -106,6 +107,26 @@ describe('addRoom()', function (): void {
     it('throws on invalid room data (D38)', function (): void {
         $this->api->addRoom('C', 0, '10.00');
     })->throws(InvalidArgumentException::class);
+
+    it('throws InvalidArgumentException, not TypeError, on absurd rates (review #2)', function (): void {
+        $this->api->addRoom('X', 2, '999999999999999999.00');
+    })->throws(InvalidArgumentException::class);
+
+    it('books the largest accepted rate for 8 hours (review #2)', function (): void {
+        $this->api->addRoom('X', 2, '999999999999.99');
+
+        expect($this->api->book('b1', 'X', 'c1', '2026-03-02 08:00', '2026-03-02 16:00', 1))
+            ->toBe(['ok' => true, 'price' => '7999999999999.92']);
+    });
+});
+
+describe('corrupt input (D62)', function (): void {
+    it('throws on blank customer or booking ids', function (callable $call): void {
+        $call($this->api);
+    })->throws(InvalidArgumentException::class)->with([
+        'blank customer id' => [fn (Api $api): array => $api->addCustomer('', 'basic')],
+        'blank booking id' => [fn (Api $api): array => $api->book('', 'A', 'c1', '2026-03-02 09:00', '2026-03-02 10:00', 1)],
+    ]);
 });
 
 describe('Api::create()', function (): void {

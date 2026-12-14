@@ -59,6 +59,7 @@ describe('invalid slots', function (): void {
         'hour 24' => ['2026-03-02 24:00', '2026-03-02 10:00'],
         'garbage' => ['tomorrow', 'later'],
         'empty' => ['', ''],
+        'trailing newline' => ["2026-03-02 09:00\n", '2026-03-02 10:00'],
     ]);
 
     it('carries the invalid_time code and explains the reason', function (): void {

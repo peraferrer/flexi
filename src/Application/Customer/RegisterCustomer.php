@@ -33,11 +33,12 @@ final readonly class RegisterCustomer
             throw CustomerAlreadyExists::withId($id);
         }
 
-        $plan = PlanCode::fromString($command->plan);
-
-        if (! $this->plans->has($plan)) {
-            throw UnknownPlan::withCode($plan);
+        // An empty plan is not in any catalog: it is unknown, not corrupt input.
+        if ($command->plan === '' || ! $this->plans->has(PlanCode::fromString($command->plan))) {
+            throw UnknownPlan::withCode($command->plan);
         }
+
+        $plan = PlanCode::fromString($command->plan);
 
         $this->customers->save(Customer::register($id, $plan));
     }

@@ -25,7 +25,14 @@ describe('creation', function (): void {
         'not a number' => ['abc'],
         'empty' => [''],
         'surrounding spaces' => [' 20.00 '],
+        'trailing newline (review #3)' => ["20.00\n"],
+        'more than 12 integer digits (review #2)' => ['1000000000000.00'],
+        'absurdly large (review #2)' => ['99999999999999999999.00'],
     ]);
+
+    it('accepts up to 12 integer digits (review #2)', function (): void {
+        expect(Money::fromString('999999999999.99')->cents())->toBe(99_999_999_999_999);
+    });
 
     it('builds from cents and rejects negative cents', function (): void {
         expect(Money::fromCents(4000)->toString())->toBe('40.00')
@@ -68,6 +75,15 @@ describe('multiplication by a fraction (half-up to the cent)', function (): void
         'negative denominator' => [1, -2],
         'negative numerator' => [-1, 2],
     ]);
+
+    it('rejects multiplications that would overflow instead of failing with a TypeError (review #2)', function (): void {
+        Money::fromCents(PHP_INT_MAX)->multiplyByFraction(3, 2);
+    })->throws(InvalidArgumentException::class, 'overflow');
+
+    it('prices the largest accepted rate for the longest booking without overflow', function (): void {
+        expect(Money::fromString('999999999999.99')->multiplyByFraction(16, 2)->toString())
+            ->toBe('7999999999999.92');
+    });
 });
 
 describe('comparison', function (): void {

@@ -34,3 +34,11 @@ it('rejects a duplicate id before checking the plan (D43)', function (): void {
 
     $this->registerCustomer->handle(new RegisterCustomerCommand('c1', 'gold'));
 })->throws(CustomerAlreadyExists::class);
+
+it('treats an empty plan as unknown (review #1)', function (): void {
+    $this->registerCustomer->handle(new RegisterCustomerCommand('c1', ''));
+})->throws(UnknownPlan::class);
+
+it('rejects a blank customer id as corrupt input (D62, review #1)', function (): void {
+    $this->registerCustomer->handle(new RegisterCustomerCommand('', 'basic'));
+})->throws(InvalidArgumentException::class);

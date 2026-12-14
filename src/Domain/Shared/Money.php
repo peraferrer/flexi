@@ -15,7 +15,12 @@ use InvalidArgumentException;
  */
 final readonly class Money
 {
-    private const string FORMAT = '/^(\d+)\.(\d{2})$/';
+    /**
+     * Up to 12 integer digits (999,999,999,999.99): keeps every operation of the domain
+     * (rate x 16 half hours, percentages) far from PHP_INT_MAX. \z instead of $ so a
+     * trailing newline is not accepted.
+     */
+    private const string FORMAT = '/^(\d{1,12})\.(\d{2})\z/';
 
     private function __construct(private int $cents)
     {
@@ -30,7 +35,9 @@ final readonly class Money
     public static function fromString(string $amount): self
     {
         if (preg_match(self::FORMAT, $amount, $parts) !== 1) {
-            throw new InvalidArgumentException("Invalid money amount \"{$amount}\": expected format 0.00.");
+            throw new InvalidArgumentException(
+                "Invalid money amount \"{$amount}\": expected format 0.00 with up to 12 integer digits.",
+            );
         }
 
         return new self((int) $parts[1] * 100 + (int) $parts[2]);
@@ -62,6 +69,12 @@ final readonly class Money
         if ($denominator <= 0 || $numerator < 0) {
             throw new InvalidArgumentException(
                 "Invalid fraction {$numerator}/{$denominator}: numerator must be >= 0 and denominator > 0.",
+            );
+        }
+
+        if ($numerator > 0 && $this->cents > intdiv(PHP_INT_MAX - $denominator, 2 * $numerator)) {
+            throw new InvalidArgumentException(
+                "Money overflow multiplying {$this->toString()} by {$numerator}/{$denominator}.",
             );
         }
 
