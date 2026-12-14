@@ -27,4 +27,12 @@ final readonly class Capacity
     {
         return $this->value;
     }
+
+    /**
+     * Whether a group of people fits: at least one person, at most the capacity (D55).
+     */
+    public function allows(int $people): bool
+    {
+        return $people >= 1 && $people <= $this->value;
+    }
 }

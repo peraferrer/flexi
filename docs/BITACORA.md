@@ -369,3 +369,72 @@ el arch test) · Pest 103/103 ✅ (169 assertions) · coverage **100 %**.
 
 **Aprendizaje** — Un cambio de diseño respecto del plan, aunque parezca un detalle de
 nombre, se presenta como decisión; mostrar código de ejemplo ayudó a decidir.
+
+### 2026-12-14 · Paso 1 · 4/8 — Decisiones de entidades y eventos
+
+| # | Decisión | Elegida | Alternativas descartadas | Motivo |
+|---|----------|---------|--------------------------|--------|
+| D52 · E2 | Referencias de `Booking` a sala y cliente | **Por ID** (`RoomId`, `CustomerId`) | Por objeto (`Room`, `Customer`) | Regla DDD: los agregados se referencian por identidad; el caso de uso busca sala/cliente y calcula el precio antes de crear la reserva |
+| D53 · E3 | Contenido de `BookingConfirmed` | **Datos sin timestamp**: `bookingId`, `roomId`, `customerId`, `slot`, `price` | Con `occurredAt` + puerto `Clock`; solo `bookingId` | **No agregar sobrediseño sin spec**: no hay reloj en el enunciado |
+| D54 · E4 | `addRoom` con id repetido | **`RoomAlreadyExists`** de dominio (`RoomError::DuplicateId`); `Api::addRoom` la deja propagar | `InvalidArgumentException` | Consistente con `CustomerAlreadyExists` y el resto de errores de negocio |
+
+**Postura del usuario para un escenario real (D53)** — En un sistema real la decisión
+podría ser distinta: fechar eventos (`occurredAt` con un `Clock` inyectable) suele ser
+necesario para auditoría, ordenamiento y reintentos. Acá no se agrega por no estar en la spec.
+
+**E1 (`Capacity::allows()` vs `Room::accepts()`)** — en discusión: el usuario señaló una
+posible contradicción entre "mantenerlo simple" y "arquitectura escalable".
+
+| # | Decisión | Elegida | Alternativa descartada | Motivo |
+|---|----------|---------|------------------------|--------|
+| D55 · E1 | Regla "las personas entran en la sala" (1..capacidad) | **`Capacity::allows($people)`**; `Room::accepts()` delega | `Room::accepts()` compara contra `capacity->value()` | **Coherencia con D49**: las reglas viven en el VO que tiene el dato (*Information Expert* / *Tell, Don't Ask*). La regla se testea en `CapacityTest` sin construir una sala |
+
+**Discusión** — El usuario detectó una posible contradicción entre "mantenerlo simple"
+(D48, D49, D53) y "arquitectura escalable". Conclusión:
+- El criterio aplicado hasta ahora es **no agregar piezas sin requisito** (clases,
+  interfaces, dependencias). Acá ninguna opción agrega piezas: `Capacity` ya existe; solo
+  cambia en qué clase vive una línea → no hay sobrediseño en ninguna.
+- El agente **retiró su argumento inicial** ("si la capacidad tuviera matices, como aforo
+  reducido, cambia un solo lugar"): justificaba con un requisito imaginario, el mismo
+  razonamiento que se venía descartando.
+- Lo que define la elección es la **consistencia** con D49; la opción 2 dejaría a
+  `Capacity` como contenedor tonto mientras `TimeSlot` valida sus propias reglas.
+- Costo aceptado: un salto de indirección (`Room` → `Capacity`).
+
+**Aprendizaje** — Separar "agregar piezas" (sobrediseño) de "ubicar responsabilidades"
+(diseño). Y descartar argumentos basados en requisitos hipotéticos, también los propios.
+
+### 2026-12-14 · Paso 1 · 4/8 — Entidades, eventos y excepciones
+
+**Qué se hizo** (TDD)
+- 🔴 Rojo: tests de `Capacity::allows`, `Room`, `Customer`, `Booking`, excepciones
+  (dataset con las 8 violaciones: código + mensaje) y consistencia de `duplicate_id`.
+  Fallaron por clases/métodos inexistentes.
+- 🟢 Verde:
+  - `Capacity::allows()` (D55); `Room::register()` (tarifa > 0, D38) con `accepts()` que delega.
+  - `Customer::register()` (id + plan; el plan se valida contra el catálogo en el caso de uso).
+  - `Booking::confirm()` (agregado raíz, referencias por ID, D52) registra `BookingConfirmed`
+    (sin timestamp, D53); enum `BookingStatus::Confirmed`.
+  - `DomainEvent` (interfaz) + trait `RecordsDomainEvents` (`record()` privado, `pullEvents()`
+    entrega y vacía).
+  - Enums `RoomError` (`duplicate_id`, `room_not_found`, `invalid_people`) y `CustomerError`
+    (`duplicate_id`, `customer_not_found`, `unknown_plan`) (D51).
+  - 8 excepciones `final` con named constructors y mensaje explicativo: `RoomNotFound`,
+    `RoomAlreadyExists` (D54), `InvalidPeople`, `CustomerNotFound`, `CustomerAlreadyExists`,
+    `UnknownPlan`, `DuplicateBookingId`, `SlotOverlaps`.
+
+**Patrones** — Aggregate Root; referencias entre agregados por identidad; Domain Events
+registrados por el agregado y publicados por el caso de uso; Information Expert (D55);
+named constructors en entidades y excepciones.
+
+**Hallazgo de PHPStan (YAGNI)** — `Booking::isActive()` comparaba el estado contra
+`Confirmed`, el único caso del enum → *"will always evaluate to true"*. Era lógica sin
+sentido en el paso 1. En lugar de silenciarlo (`@phpstan-ignore` está prohibido) se quitó
+`isActive()` y el estado quedó `readonly`. **Desvío del plan:** el repo expondrá las
+reservas de una sala sin filtrar por estado; el filtro "qué reservas bloquean el horario"
+se agrega en el paso 2, cuando exista `cancelled`.
+
+**Coverage** — bajó a 99 % (`Room::capacity()` sin cubrir); se agregó la aserción.
+
+**Tests** — `composer check`: Pint ✅ · PHPStan max ✅ · Rector ✅ · Pest 126/126 ✅
+(225 assertions) · coverage **100 %**.

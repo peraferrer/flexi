@@ -1,0 +1,60 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Domain\Booking\Booking;
+use App\Domain\Booking\BookingId;
+use App\Domain\Booking\BookingStatus;
+use App\Domain\Booking\Event\BookingConfirmed;
+use App\Domain\Booking\TimeSlot;
+use App\Domain\Customer\CustomerId;
+use App\Domain\Room\RoomId;
+use App\Domain\Shared\Money;
+
+function confirmedBooking(): Booking
+{
+    return Booking::confirm(
+        BookingId::fromString('b1'),
+        RoomId::fromString('A'),
+        CustomerId::fromString('c1'),
+        TimeSlot::fromStrings('2026-03-02 09:00', '2026-03-02 11:00'),
+        4,
+        Money::fromString('40.00'),
+    );
+}
+
+it('is confirmed with all its data, referencing room and customer by id (D52)', function (): void {
+    $booking = confirmedBooking();
+
+    expect($booking->id()->toString())->toBe('b1')
+        ->and($booking->roomId()->toString())->toBe('A')
+        ->and($booking->customerId()->toString())->toBe('c1')
+        ->and($booking->slot()->startString())->toBe('2026-03-02 09:00')
+        ->and($booking->people())->toBe(4)
+        ->and($booking->price()->toString())->toBe('40.00')
+        ->and($booking->status())->toBe(BookingStatus::Confirmed)
+        ->and($booking->status()->value)->toBe('confirmed');
+});
+
+it('records a BookingConfirmed event with its data and no timestamp (D53)', function (): void {
+    $events = confirmedBooking()->pullEvents();
+
+    expect($events)->toHaveCount(1)
+        ->and($events[0])->toBeInstanceOf(BookingConfirmed::class);
+
+    /** @var BookingConfirmed $event */
+    $event = $events[0];
+
+    expect($event->bookingId->toString())->toBe('b1')
+        ->and($event->roomId->toString())->toBe('A')
+        ->and($event->customerId->toString())->toBe('c1')
+        ->and($event->slot->endString())->toBe('2026-03-02 11:00')
+        ->and($event->price->toString())->toBe('40.00');
+});
+
+it('releases its events only once', function (): void {
+    $booking = confirmedBooking();
+    $booking->pullEvents();
+
+    expect($booking->pullEvents())->toBe([]);
+});
