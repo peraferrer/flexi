@@ -1,0 +1,136 @@
+# CLAUDE.md — Flexi (prueba técnica Assist 365)
+
+Sistema de reservas de salas por hora para un coworking. Laravel 13 · PHP 8.3 · Pest 4.
+Todo en memoria (sin base de datos). Spec completa: Notion "Assist 365" (pasos 1–3).
+Respondé en español; código, identificadores y commits en inglés.
+
+## Entorno
+
+- PHP del proyecto: **8.3**, en `/opt/homebrew/opt/php@8.3/bin`. El `php` por defecto del
+  sistema es 8.6: antes de cualquier comando PHP/Composer, anteponer
+  `export PATH="/opt/homebrew/opt/php@8.3/bin:$PATH"`. Verificar con `php -v` si hay dudas.
+- Coverage con `pcov` (ya instalado).
+
+## Comandos permitidos
+
+Solo estos, más lectura (`ls`, `cat`, `grep`, `git status/diff/log`):
+
+| Tarea | Comando |
+|---|---|
+| Tests | `composer test` (= `vendor/bin/pest`) |
+| Un test | `vendor/bin/pest --filter=<nombre>` |
+| Coverage | `composer test:coverage` (falla bajo el mínimo) |
+| Estilo | `composer lint` (Pint) · `composer lint:fix` |
+| Estático | `composer analyse` (PHPStan/Larastan, nivel max sobre `src/`) |
+| Refactor | `composer rector` (dry-run) |
+| Todo | `composer check` → lint + analyse + rector + test:coverage |
+
+La salida de Pest llega en JSON compacto (`laravel/pao`). Para ver el reporte de
+coverage completo: `PAO_DISABLE=1 vendor/bin/pest --coverage`.
+
+## Restricciones (no negociables)
+
+- **No ejecutar scripts ni binarios fuera de la tabla de arriba** sin pedir permiso
+  explícito. Nada de `curl | sh`, scripts descargados, ni `php -r` con código arbitrario.
+- **No instalar, quitar ni actualizar dependencias** (`composer require/update/remove`,
+  `brew`, `pecl`, `npm`) sin aprobación. Al proponer una, justificar por qué.
+- **No escribir secretos ni valores de entorno en el código**: nada de API keys, tokens,
+  passwords, URLs de servicios ni credenciales hardcodeadas. Configuración vía `config/*.php`
+  + `env()` **solo dentro de `config/`**; el código lee `config()`, nunca `env()`.
+- **No leer ni modificar `.env`** (sí `.env.example`, sin valores reales).
+- No `git push`, `git push --force`, `git reset --hard`, `rm -rf` ni reescribir historia.
+  Commits solo cuando el usuario lo pide.
+- No tocar los clientes externos de PayFlow/Mailer (paso 3): se adaptan, no se modifican.
+- No desactivar tests, bajar el umbral de coverage, ni agregar `@phpstan-ignore` /
+  baseline para que algo "pase". Si hace falta, se discute.
+
+## Skills del proyecto (`.claude/skills/`)
+
+| Skill | Cuándo |
+|---|---|
+| `feature-plan` | Al iniciar un paso/feature: plantilla de plan |
+| `tdd-cycle` | Al implementar: rojo → verde → refactor → `composer check` |
+| `review-checklist` | Al cerrar plan/paso, junto a `/code-review` y `/security-review` |
+| `php83-best-practices` | Al escribir/revisar clases PHP |
+| `laravel13-conventions` | Al cablear dependencias, config o tests Feature |
+| `bitacora-entry` | Tras cada plan, test run, review o decisión |
+
+## Flujo de trabajo (obligatorio)
+
+1. **Conversar el feature** — aclarar reglas y ambigüedades del spec antes de codear.
+   Si una regla del Notion es ambigua, preguntar; no asumir.
+2. **Plan** — usar Plan Mode. El plan lista: clases/archivos, patrones, casos de test
+   (unit + smoke) y riesgos. Esperar aprobación antes de implementar.
+3. **Tests primero** — escribir tests que fallen (rojo), luego implementar (verde),
+   luego refactorizar. Ver skill `tdd-cycle`.
+4. **Verificar** — `composer check` en verde antes de dar un paso por terminado.
+   Reportar el resultado real (si falla, mostrar el output; no decir "debería andar").
+5. **Code review** — al cerrar cada plan o paso relevante: `/code-review` + skill
+   `review-checklist` + `/security-review` cuando haya I/O externo, pagos o input del usuario.
+   Aplicar fixes y volver a correr `composer check`.
+6. **Bitácora** — agregar entrada en `docs/BITACORA.md` (ver abajo).
+
+Pasos chicos: un plan por paso del reto (o sub-paso); no mezclar features en un cambio.
+
+## Arquitectura
+
+- `App\Api` (en `src/Api.php`) es la **fachada** que usan los tests: recibe y devuelve
+  arrays/escalares. **Sin lógica de negocio**: solo traduce y delega a casos de uso.
+- Autoload `App\` → `src/`. Una clase por archivo. Capas:
+  - `src/Domain/` — entidades, value objects (`Money`, `TimeSlot`, …), reglas, interfaces
+    de repositorio/puertos. **PHP puro: sin `Illuminate\*`** (lo verifica un arch test).
+  - `src/Application/` — casos de uso (`BookRoom`, `CancelBooking`, `PayBooking`, …).
+  - `src/Infrastructure/` — repositorios en memoria, adapters de PayFlow/Mailer, outbox.
+- Dependencias apuntan hacia adentro: Infrastructure → Application → Domain.
+- Extensión por planes (paso 2): Strategy + registro de planes; sumar un plan **no**
+  modifica los existentes (Open/Closed).
+- Errores de negocio como resultado (`['ok' => false, 'error' => 'overlap']`) traducidos en
+  `Api`; dentro del dominio usar excepciones de dominio tipadas o result objects (decidir en
+  el plan del paso 1 y respetarlo).
+
+## Estándares PHP 8.3 / Laravel 13
+
+- `declare(strict_types=1);` en todo archivo PHP.
+- Clases `final` por defecto; `readonly` en value objects y DTOs; constructor promotion.
+- `enum` respaldados para estados y planes (`BookingStatus`, códigos de error).
+- Tipos en todo: parámetros, retornos, propiedades. Sin `mixed` salvo en la frontera `Api`.
+- **Dinero nunca con float**: enteros en centavos o `bcmath` con strings; redondeo
+  half-up centralizado en `Money`. Salida siempre string con 2 decimales.
+- Fechas con `DateTimeImmutable` y parseo estricto (`!Y-m-d H:i`); reloj inyectable si
+  hace falta "ahora".
+- Inmutabilidad, métodos chicos, nombres del dominio (ubiquitous language del spec).
+- Sin facades ni helpers de Laravel dentro de `Domain/`/`Application/`; inyección por
+  constructor.
+- Estilo: Pint (preset laravel). Estático: PHPStan nivel max sin errores.
+
+## Testing
+
+- Pest 4. `tests/Unit/` por clase de dominio/aplicación; `tests/Feature/` (smoke) contra
+  `App\Api`, replicando los ejemplos del Notion (`tests/Feature/Paso1Test.php`, etc.).
+- Cada regla del spec y cada código de error tiene al menos un test; también los bordes
+  (20:00 como fin, reservas contiguas, redondeo `1.15 × 1.5 = 1.73`, orden de errores).
+- Arch tests (`tests/ArchTest.php`): Domain sin Illuminate, `strict_types` global,
+  sin `dd/dump/var_dump`, clases de dominio `final`.
+- Coverage mínimo: **90 %** líneas (objetivo 100 % en `Domain/`).
+- Dobles de prueba para PayFlow/Mailer: fakes en memoria, sin red.
+
+## Seguridad (revisar en cada review)
+
+- Validar y normalizar todo input en la frontera (`Api`) antes de llegar al dominio.
+- Sin secretos en código, tests, logs ni bitácora.
+- Idempotencia en pagos (no cobrar dos veces), manejo de timeouts y fallos de terceros.
+- No exponer excepciones internas ni stack traces en respuestas de `Api`.
+- Dependencias: correr `composer audit` al sumar/actualizar paquetes.
+
+## Bitácora (`docs/BITACORA.md`)
+
+Actualizar después de cada plan aprobado, ciclo de tests, review y decisión técnica:
+fecha, qué se hizo, decisiones (con alternativas y motivo), patrones, skills/comandos de
+Claude Code usados, resultado de tests y coverage, hallazgos de review. Es la fuente para
+el `README.md` (decisiones técnicas) y `docs/AGENTS-WORKFLOW.md` (cómo trabajamos con
+agentes), ambos entregables.
+
+## Git
+
+- Commits chicos, Conventional Commits en inglés (`feat:`, `test:`, `refactor:`, `docs:`).
+- Un commit por paso verde del plan; nunca commitear con `composer check` en rojo.
