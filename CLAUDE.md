@@ -76,6 +76,16 @@ Pasos chicos: un plan por paso del reto (o sub-paso); no mezclar features en un 
 
 ## Arquitectura
 
+> Decisiones de diseño: las toma el usuario. Presentar opciones de patrones con
+> pros/contras + recomendación; registrar elegida y descartadas en la bitácora.
+> Decididas: **Hexagonal** (D25), **un caso de uso por clase sin bus** (D26),
+> **Composition Root manual** `ApiFactory` (D27), **VOs para todo incl. IDs** (D28),
+> **Money en centavos** (D29), **modelo rico** (D30), **Domain Events desde paso 1** (D31),
+> **VO + Specification con orden explícito en el caso de uso** (D32), **excepciones tipadas + enum de códigos** (D33),
+> **Repository + InMemory** (D34), **`PricingPolicy` como punto de extensión** (D35),
+> **repos en Domain, puertos externos en `Application/Port`** (D36),
+> **ids repetidos se rechazan** (D37), **VOs validan `addRoom`** (D38), **`PlanCode` + `PlanCatalog`, no enum** (D39–D40).
+
 - `App\Api` (en `src/Api.php`) es la **fachada** que usan los tests: recibe y devuelve
   arrays/escalares. **Sin lógica de negocio**: solo traduce y delega a casos de uso.
 - Autoload `App\` → `src/`. Una clase por archivo. Capas:

@@ -128,3 +128,78 @@ general como autorización. El usuario lo corrigió: commit/push siempre con OK 
 
 **Aprendizaje** — Las autorizaciones deben ser específicas por acción irreversible o
 visible hacia afuera; ante la duda, preguntar.
+
+### 2026-12-14 · Decisiones de diseño — Bloque A (estructura general)
+
+**Forma de trabajo** — Cada decisión de diseño se presenta como opciones de patrones
+(pros/contras, impacto en desacople, escalabilidad y mantenibilidad) con una
+recomendación; **el usuario decide**. Las 5 dudas iniciales del paso 1 se reformularon
+como 9 decisiones de patrones en 4 bloques (A estructura, B modelo, C reglas/errores,
+D infraestructura/extensibilidad), de lo estructural a lo específico.
+
+| # | Decisión | Elegida | Alternativas descartadas | Motivo |
+|---|----------|---------|--------------------------|--------|
+| D25 · A1 | Estilo de arquitectura | **Hexagonal (Ports & Adapters)** | Capas clásicas; Clean Architecture | El paso 3 integra clientes externos no modificables → adapters naturales; dominio testeable sin infraestructura. Clean = ceremonia excesiva |
+| D26 · A2 | Orquestación | **Un caso de uso por clase** (`BookRoom`, `CancelBooking`, `PayBooking`) con DTO de entrada tipo Command, **sin bus** | Command Bus; Service Layer | SRP y tests aislados; el bus se puede sumar sin reescribir. Service Layer tiende a clase dios |
+| D27 · A3 | Composición de dependencias | **Composition Root manual** (`ApiFactory` invocada por `Api::create`) | Contenedor de Laravel; Builder | Explícito y sin magia; `Api` no depende de que Laravel arranque → Laravel es capa de entrega reemplazable |
+
+**Claude Code** — AskUserQuestion con opciones + recomendación por decisión; memoria
+persistente actualizada ("el usuario decide los patrones").
+
+**Pendiente** — Bloques B (modelo), C (reglas/errores), D (infra/extensibilidad) y huecos
+del spec.
+
+### 2026-12-14 · Decisiones de diseño — Bloque B (modelo de dominio)
+
+| # | Decisión | Elegida | Alternativas descartadas | Motivo |
+|---|----------|---------|--------------------------|--------|
+| D28 · B1 | Representación de conceptos | **Value Objects para todo**, incluidos IDs tipados (`BookingId`, `RoomId`, `CustomerId`) | VOs solo donde hay reglas; primitivos | Propuesta del usuario (se apartó de la recomendación inicial): `book()` recibe 3 ids string consecutivos → con IDs tipados PHPStan/PHP detectan argumentos cruzados. `Api` sigue recibiendo strings y convierte en la frontera |
+| D29 · B2 | Dinero | **`Money` propio en centavos (`int`)**, half-up centralizado | `bcmath`; `brick/money`/`moneyphp` | El float de PHP (IEEE 754) no es exacto; Laravel no tiene tipo money (`Number::currency()` solo formatea); se evitan librerías para mostrar diseño propio. Tarifa(2 dec) × medias horas ÷ 2 y porcentajes son exactos en aritmética entera |
+| D30 · B3 | Ubicación de la lógica | **Modelo rico**: `Booking` agregado raíz con estado enum; `Room::accepts($people)` etc. | Modelo anémico | Invariantes protegidos por las propias entidades (DDD) |
+| D31 · B4 | Domain Events | **Desde el paso 1**: `Booking` acumula eventos (`BookingConfirmed`; luego `BookingCancelled`, `BookingPaid`) y el caso de uso los publica | Recién en paso 3; sin eventos | Evita refactor cuando lleguen los avisos (paso 3) |
+
+**Evidencia D29** (verificado en PHP 8.3.37):
+- `1.15 * 1.5` = `1.72499999999999986677` → `round()` da `1.73` solo por su pre-redondeo interno.
+- `33.30 * 0.15` = `4.99499999999999921840` → `sprintf('%.2f')` da `4.99`; el spec exige `5.00`.
+- `0.1 + 0.2 == 0.3` → `false`.
+Conclusión: con float, el resultado depende de la función de formateo usada → bug latente.
+
+**Aprendizaje** — El usuario cuestionó B1 con un argumento del spec y se adoptó;
+la verificación empírica de B2 se hizo antes de cerrar la decisión.
+
+### 2026-12-14 · Decisiones de diseño — Bloque C (reglas y errores)
+
+| # | Decisión | Elegida | Alternativas descartadas | Motivo |
+|---|----------|---------|--------------------------|--------|
+| D32 · C1 | Validación de `book()` en orden | **Híbrido VO + Specification**: reglas intrínsecas en VOs (`TimeSlot` valida formato, mismo día, :00/:30, 1–8 h, 08–20); reglas con contexto como Specifications (`RoomHasCapacity`, `SlotIsFree`); **orden explícito** en `BookRoom` | Chain of Responsibility; Specification puro; ifs secuenciales | Cada regla vive donde corresponde; `SlotIsFree` se reutiliza (cancelación libera horario); el orden del spec queda legible en un solo lugar |
+| D33 · C2 | Comunicación de errores | **Excepciones de dominio tipadas** con código de un enum `BookingError`; `Api` las traduce a `['ok' => false, 'error' => …]` | Result/Either; Notification | Camino feliz limpio y corte natural en el primer error; Notification no encaja (spec pide solo el primero) |
+
+### 2026-12-14 · Decisiones de diseño — Bloque D (infraestructura y extensibilidad)
+
+| # | Decisión | Elegida | Alternativas descartadas | Motivo |
+|---|----------|---------|--------------------------|--------|
+| D34 · D1 | Persistencia en memoria | **Repository** por agregado (`RoomRepository`, `CustomerRepository`, `BookingRepository`) + implementaciones `InMemory*` en Infrastructure | Repository + Unit of Work; arrays en `Api` | Cambiar a DB no toca el dominio; overlap como consulta del repo. UoW es sobrediseño en memoria |
+| D35 · D2 | Punto de extensión de precio (paso 1) | **Interfaz `PricingPolicy`** con una implementación `ListPrice` | Strategy + Registry ya; cálculo directo (YAGNI) | Deja el gancho para los planes sin anticipar el diseño del paso 2 (Strategy+Registry / Plan polimórfico / Decorator se decide con el spec del paso 2 delante) |
+| D36 · D3 | Ubicación de puertos (Hexagonal) | **Repos en Domain**; puertos de servicios externos en **Application/Port** (`PaymentGateway`, `Notifier`) | Todos en Domain; todos en Application | Repos son lenguaje de negocio; pasarela/mailer son necesidades de los casos de uso → el dominio no conoce integraciones |
+
+**Diferidas a su paso** — Patrón de planes/cancelación (paso 2); Adapter/Outbox/Retry/
+Idempotency para PayFlow y Mailer (paso 3).
+
+### 2026-12-14 · Huecos del spec (decisiones de negocio)
+
+| # | Hueco | Elegida | Alternativas descartadas | Motivo |
+|---|-------|---------|--------------------------|--------|
+| D37 | Id repetido en `addRoom`/`addCustomer` | **Rechazar**: `addRoom` lanza excepción (no tiene canal de error); `addCustomer` devuelve `['ok' => false, 'error' => 'duplicate_id']` | Upsert; ignorar | No pisar datos en silencio (alteraría capacidad/tarifa de reservas futuras) |
+| D38 | Validación de `addRoom` | **Sí, vía VOs**: `Capacity` ≥ 1, `Money` con formato `NN.NN` y > 0 | No validar | Coherente con D28: los VOs se autovalidan; invariantes fuertes |
+| D39 | Plan en `addCustomer` en paso 1 | **Validar desde el paso 1** (`unknown_plan`) | Esperar al paso 2 | No aceptar datos inválidos; coherente con D28 |
+
+**Corrección de D39** — La recomendación original ("Plan como enum") contradecía el paso 2
+("sumar planes nuevos sin tocar los que ya existen"): un enum obliga a modificarse por
+cada plan nuevo → viola Open/Closed. Detectado por el agente antes de implementar.
+
+| # | Decisión | Elegida | Alternativas descartadas | Motivo |
+|---|----------|---------|--------------------------|--------|
+| D40 | Modelado del plan | **`PlanCode` VO + `PlanCatalog`** (catálogo inyectado con los planes registrados; `unknown_plan` si no está) | Enum `Plan`; enum ahora + refactor en paso 2 | Sumar un plan = registrarlo en el Composition Root, sin tocar clases existentes. En el paso 2 el catálogo evoluciona a Registry de políticas por plan |
+
+**Aprendizaje** — Revisar cada recomendación contra los pasos futuros del spec, no solo
+contra el paso actual.
