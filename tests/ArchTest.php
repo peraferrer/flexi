@@ -22,7 +22,7 @@ arch('domain and application classes are final')
     ->expect(['App\Domain', 'App\Application'])
     ->classes()
     ->toBeFinal()
-    ->ignoring(['App\Domain\Contracts']);
+    ->ignoring([App\Domain\Shared\Exception\DomainRuleViolation::class]);
 
 arch('env() is only read inside config/')
     ->expect('env')
@@ -31,3 +31,32 @@ arch('env() is only read inside config/')
 arch('domain ports are interfaces')
     ->expect(App\Domain\Customer\PlanCatalog::class)
     ->toBeInterface();
+
+arch('business rule violations extend the domain base exception')
+    ->expect('App\\Domain\\*\\Exception')
+    ->classes()
+    ->toExtend(App\Domain\Shared\Exception\DomainRuleViolation::class)
+    ->ignoring('App\\Domain\\Shared\\Exception');
+
+arch('each module owns its error codes: modules do not use other modules\' error enums')
+    ->expect('App\Domain\Booking')
+    ->not->toUse(['App\Domain\Customer\CustomerError', 'App\Domain\Room\RoomError'])
+    ->and('App\Domain\Customer')
+    ->not->toUse([App\Domain\Booking\BookingError::class, 'App\Domain\Room\RoomError'])
+    ->and('App\Domain\Room')
+    ->not->toUse([App\Domain\Booking\BookingError::class, 'App\Domain\Customer\CustomerError']);
+
+test('every module error enum (*Error) implements ErrorCode', function (): void {
+    $files = glob(__DIR__.'/../src/Domain/*/*Error.php') ?: [];
+
+    expect($files)->not->toBeEmpty();
+
+    foreach ($files as $file) {
+        $module = basename(dirname($file));
+        $enum = 'App\\Domain\\'.$module.'\\'.basename($file, '.php');
+
+        expect(enum_exists($enum))->toBeTrue("{$enum} must be an enum")
+            ->and(is_subclass_of($enum, App\Domain\Shared\Exception\ErrorCode::class))
+            ->toBeTrue("{$enum} must implement ErrorCode");
+    }
+});

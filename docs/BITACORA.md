@@ -282,3 +282,90 @@ test para no prometer más de lo que verifica.
 
 **Tests** — `composer check`: Pint ✅ · PHPStan max ✅ · Rector ✅ · Pest 65/65 ✅
 (93 assertions) · coverage **100 %**.
+
+### 2026-12-14 · Paso 1 · 3/8 — Decisiones de `TimeSlot`
+
+Fijado por el spec (no son decisiones): formato estricto `AAAA-MM-DD HH:MM` (round-trip
+para rechazar `2026-02-30`, `9:00`, segundos, `T` ISO), mismo día, `:00`/`:30`,
+fin > inicio, 1–8 h, 08:00–20:00, intervalo semiabierto `[inicio, fin)` (contiguas no se cruzan).
+
+| # | Decisión | Elegida | Alternativas descartadas | Motivo |
+|---|----------|---------|--------------------------|--------|
+| D47 · T1 | Representación interna | **`DateTimeImmutable`** (inicio/fin); `halfHours()` derivado | Fecha + slots de media hora (int); minutos desde epoch | Natural para el paso 2: mes calendario (enterprise) y "faltan 24 h / 2 h" (cancelación) |
+| D48 · T2 | Zona horaria | **UTC fija en el dominio** (hora "de pared" sin DST) | Zona de `config/app.php`; zona por sala/sede | Evitar sobrediseño: el spec no lo pide. UTC elimina saltos de DST (que "24 h antes" no dé 23 o 25 h) |
+| D49 · T3 | Ubicación de reglas de horario (08–20, 1–8 h) | **Todo en `TimeSlot`**, con constantes tipadas | `TimeSlot` (forma) + `BookingWindow` (política inyectable) | **Mantenerlo simple y evitar sobrediseño**: no hay requisito de horarios variables |
+| D50 · T4 | Error de `TimeSlot` | **Lanza `InvalidTime` de dominio** (código `invalid_time`) con mensaje que explica el motivo | `InvalidArgumentException` + mapeo en `BookRoom` | El código de error vive en el dominio; el mensaje ayuda a depurar; `Api` solo expone el código |
+
+**Postura del usuario para un escenario real** (a defender en la entrevista):
+- **Zona horaria (D48)**: una sala pertenece a una **location** (sede) y la location tiene
+  su **zona horaria**; todas las salas la heredan. Así el modelo escala a múltiples sedes
+  en distintos países sin tocar `TimeSlot`.
+- **Reglas de horario (D49)**: con una especificación más detallada (horarios por sala,
+  por día, feriados) tendría sentido extraer la validación a una política separada
+  (`BookingWindow`). Hoy sería sobrediseño.
+
+**Impacto en el plan** — D50 adelanta al paso 3/8 la base de excepciones (planeada para
+el 4/8): `DomainRuleViolation` (abstracta), el enum de códigos y `InvalidTime`. Como los
+códigos abarcan salas, clientes y reservas (`room_not_found`, `unknown_plan`, …), el enum
+se ubica en `Domain\Shared\Exception\ErrorCode` en lugar de `BookingError` como decía el plan.
+
+### 2026-12-14 · Paso 1 · 3/8 — `TimeSlot` + base de excepciones
+
+**Qué se hizo** (TDD)
+- 🔴 Rojo: 35 casos en `tests/Unit/Domain/Booking/TimeSlotTest.php`; fallaban por
+  `Class "App\Domain\Booking\TimeSlot" not found`.
+- 🟢 Verde: `TimeSlot` (`final readonly`, `DateTimeImmutable` en UTC, constantes tipadas
+  `OPENS_AT_MINUTE`, `CLOSES_AT_MINUTE`, `MIN/MAX_MINUTES`, `GRANULARITY_MINUTES`);
+  `halfHours()`, `overlaps()` semiabierto, `startString()`/`endString()`.
+- Base de excepciones adelantada (D50): `DomainRuleViolation` (abstracta, extiende
+  `DomainException`, `errorCode(): ErrorCode`), enum `ErrorCode` con los 7 códigos del
+  spec, `InvalidTime::because($reason)`.
+
+**Patrones** — Value Object con validación en named constructor; excepciones de dominio
+tipadas con jerarquía (D42); named constructor en la excepción para mensajes con motivo.
+
+**Arch tests nuevos** — la regla `final` ignora la base abstracta; nueva regla: toda
+clase en `App\Domain\*\Exception` extiende `DomainRuleViolation`. Se verificó que **no es
+vacía**: se agregó temporalmente una excepción que la violaba, el test falló, y se borró.
+Primer intento con `->that->extend()` falló (no existe en Pest); se resolvió con wildcard
+de namespace.
+
+**Casos borde cubiertos** — 08:00 inicio y 20:00 fin válidos; 20:00 inicio inválido;
+1 h y 8 h exactas; `:45`; distinto día; `2026-02-30`, 29/02 en año no bisiesto (y sí en
+2028); `9:00`, segundos, `T` ISO, `24:00`, basura, vacío; overlap simétrico en 8 casos
+(contiguas antes/después no se cruzan).
+
+**Tests** — `composer check`: Pint ✅ · PHPStan max ✅ · Rector ✅ · Pest 101/101 ✅
+(154 assertions) · coverage **100 %**.
+
+### 2026-12-14 · Paso 1 · 3/8 — Revisión: códigos de error por módulo
+
+**Contexto** — Al cerrar `TimeSlot`, el agente había cambiado por su cuenta el enum
+`BookingError` del plan por un `ErrorCode` central en `Shared` (porque `unknown_plan` o
+`room_not_found` no son errores de reservas) y lo señaló para validación. El usuario pidió
+ejemplos (qué operación dispara cada código y qué concepto lo valida) y una vista previa
+del código de la opción B antes de decidir.
+
+| # | Decisión | Elegida | Alternativas descartadas | Motivo |
+|---|----------|---------|--------------------------|--------|
+| D51 | Organización de los códigos de error | **Un enum por módulo + interfaz común**: `Shared\Exception\ErrorCode` (interfaz, `code(): string`); `BookingError`, `CustomerError`, `RoomError` (y `PaymentError` en el paso 3) la implementan | A: enum central `ErrorCode` en `Shared`; C: strings sin enum | Cada módulo es dueño de sus errores; sumar un módulo no modifica los existentes (Open/Closed, desacople por módulo). C pierde tipado |
+
+**Trade-offs aceptados** — `duplicate_id` existe en `BookingError` y `CustomerError` (dos
+reglas distintas que comparten texto; un test verificará que coincidan en el paso 4/8);
+la lista completa de códigos se documenta en una tabla del README.
+
+**Cambios** — `ErrorCode` pasa de enum a interfaz; nuevo `Booking\BookingError`
+(`duplicate_id`, `invalid_time`, `overlap`); `InvalidTime` devuelve
+`BookingError::InvalidTime`. `RoomError` y `CustomerError` nacen en el paso 4/8 con sus
+excepciones (sin código sin uso).
+
+**Arch tests nuevos** — (1) ningún módulo usa el enum de error de otro; (2) todo
+`src/Domain/*/*Error.php` es un enum que implementa `ErrorCode`. Ambos **validados contra
+violaciones reales** (un `RoomError` sin la interfaz y una clase de Booking usándolo):
+fallaron los 2, se borraron los archivos temporales.
+
+**Tests** — `composer check`: Pint ✅ · PHPStan max ✅ · Rector ✅ (pidió `::class` en
+el arch test) · Pest 103/103 ✅ (169 assertions) · coverage **100 %**.
+
+**Aprendizaje** — Un cambio de diseño respecto del plan, aunque parezca un detalle de
+nombre, se presenta como decisión; mostrar código de ejemplo ayudó a decidir.
