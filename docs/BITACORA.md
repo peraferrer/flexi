@@ -826,3 +826,32 @@ cambio de interfaz.
 
 **Tests** — `composer check`: Pint ✅ · PHPStan max ✅ · Rector ✅ · Pest 234/234 ✅
 (381 assertions) · coverage **100 %**. Smoke del paso 1 sin cambios.
+
+### 2026-12-14 · Paso 2 · 4/8 — Estrategias de precio por plan
+
+**Qué se hizo** (TDD)
+- 🔴 Rojo: 22 casos nuevos (estrategias, `forCustomer`, smoke `tests/Smoke/Paso2Test.php`
+  de precios). Fallaron por clases/método inexistentes, y los 3 smoke de pro/enterprise
+  por cobrar precio de lista.
+- 🟢 Verde:
+  - `Pricing/PercentageDiscount(int)` — lista con `discountedBy(%)`.
+  - `Pricing/IncludedHours(BookingRepository, horas, %)` — uso del mes derivado de las
+    reservas del cliente con inicio en el mismo `Y-m` (D77); incluidas =
+    min(disponibles, medias horas) (D72); excedente = tarifa × medias horas / 2, redondeado,
+    − %. El "orden de reserva" del spec sale solo: cada reserva guarda lo que consumió.
+  - `BookingRepository::forCustomer(CustomerId)` + implementación en memoria.
+  - `ApiFactory`: la constante `PLANS` se reemplaza por `plans()`, que compone las
+    estrategias de cada plan (D79). Sumar un plan = una línea ahí.
+
+**Casos destacados** — ejemplo del spec 9 h + 3 h = 36.00 (unit y smoke vía `Api`);
+9,5 h + 1 h = media incluida + 9.00; redondeo del excedente antes del descuento
+(1.725 → 1.73 − 0.17 = 1.56); cambio de mes y de año; uso de otro cliente no cuenta.
+
+**Desvío del plan** — el test "las canceladas no suman horas" pasa a 5/8: hoy no existe
+`Cancelled`, no se puede escribir de forma honesta.
+
+**Detalles resueltos por el agente (D68)** — `IncludedHours` calcula el excedente directo
+con la tarifa; valida horas ≥ 0 y % en 0..100; helper local `consumed()` en su test.
+
+**Tests** — `composer check`: Pint ✅ · PHPStan max ✅ · Rector ✅ · Pest 256/256 ✅
+(413 assertions) · coverage **100 %**.

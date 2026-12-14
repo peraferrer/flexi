@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Domain\Booking;
 
+use App\Domain\Customer\CustomerId;
 use App\Domain\Room\RoomId;
 
 /**
@@ -23,4 +24,11 @@ interface BookingRepository
      * @return list<Booking>
      */
     public function forRoom(RoomId $room): array;
+
+    /**
+     * Bookings of a customer, in insertion order; used to derive included-hours usage (D77).
+     *
+     * @return list<Booking>
+     */
+    public function forCustomer(CustomerId $customer): array;
 }

@@ -2,8 +2,10 @@
 
 declare(strict_types=1);
 
+use App\Domain\Booking\Booking;
 use App\Domain\Booking\BookingId;
 use App\Domain\Booking\BookingRepository;
+use App\Domain\Booking\TimeSlot;
 use App\Domain\Customer\Customer;
 use App\Domain\Customer\CustomerId;
 use App\Domain\Customer\CustomerRepository;
@@ -73,5 +75,26 @@ describe('bookings', function (): void {
 
         expect($repository->forRoom(RoomId::fromString('A')))->toBe([$first, $second])
             ->and($repository->forRoom(RoomId::fromString('C')))->toBe([]);
+    });
+
+    it('lists the bookings of a customer only, in insertion order', function (): void {
+        $repository = new InMemoryBookingRepository;
+        $mine = bookingFor('b1', 'A');
+        $theirs = Booking::confirm(
+            BookingId::fromString('b2'),
+            RoomId::fromString('A'),
+            CustomerId::fromString('c2'),
+            TimeSlot::fromStrings('2026-03-02 12:00', '2026-03-02 13:00'),
+            2,
+            Money::fromString('20.00'),
+        );
+        $alsoMine = bookingFor('b3', 'B');
+
+        $repository->save($mine);
+        $repository->save($theirs);
+        $repository->save($alsoMine);
+
+        expect($repository->forCustomer(CustomerId::fromString('c1')))->toBe([$mine, $alsoMine])
+            ->and($repository->forCustomer(CustomerId::fromString('c9')))->toBe([]);
     });
 });

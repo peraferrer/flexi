@@ -7,6 +7,7 @@ namespace App\Infrastructure\Persistence;
 use App\Domain\Booking\Booking;
 use App\Domain\Booking\BookingId;
 use App\Domain\Booking\BookingRepository;
+use App\Domain\Customer\CustomerId;
 use App\Domain\Room\RoomId;
 use Override;
 
@@ -33,6 +34,15 @@ final class InMemoryBookingRepository implements BookingRepository
         return array_values(array_filter(
             $this->items,
             static fn (Booking $booking): bool => $booking->roomId()->equals($room),
+        ));
+    }
+
+    #[Override]
+    public function forCustomer(CustomerId $customer): array
+    {
+        return array_values(array_filter(
+            $this->items,
+            static fn (Booking $booking): bool => $booking->customerId()->equals($customer),
         ));
     }
 }

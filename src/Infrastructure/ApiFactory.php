@@ -12,7 +12,9 @@ use App\Application\Room\RegisterRoom;
 use App\Domain\Booking\Specification\SlotIsAvailable;
 use App\Domain\Customer\PlanCode;
 use App\Domain\Plan\Plan;
+use App\Domain\Plan\Pricing\IncludedHours;
 use App\Domain\Plan\Pricing\ListPrice;
+use App\Domain\Plan\Pricing\PercentageDiscount;
 use App\Infrastructure\Catalog\InMemoryPlanCatalog;
 use App\Infrastructure\Event\InMemoryDomainEventPublisher;
 use App\Infrastructure\Persistence\InMemoryBookingRepository;
@@ -33,13 +35,6 @@ final class ApiFactory
     private const array KNOWN_DEPENDENCIES = [];
 
     /**
-     * Plans offered by the business. Adding one is registering it here (D40).
-     *
-     * @var list<string>
-     */
-    private const array PLANS = ['basic', 'pro', 'enterprise'];
-
-    /**
      * @param  array<string, mixed>  $deps
      */
     public static function create(array $deps = []): Api
@@ -49,10 +44,7 @@ final class ApiFactory
         $rooms = new InMemoryRoomRepository;
         $customers = new InMemoryCustomerRepository;
         $bookings = new InMemoryBookingRepository;
-        $plans = new InMemoryPlanCatalog(...array_map(
-            static fn (string $code): Plan => new Plan(PlanCode::fromString($code), new ListPrice),
-            self::PLANS,
-        ));
+        $plans = self::plans($bookings);
 
         return new Api(
             new RegisterRoom($rooms),
@@ -66,6 +58,19 @@ final class ApiFactory
                 new InMemoryDomainEventPublisher,
             ),
             new GetBooking($bookings),
+        );
+    }
+
+    /**
+     * Plans offered by the business: each one composes parametrized strategies (D79).
+     * Adding a plan is registering a line here; no existing class changes.
+     */
+    private static function plans(InMemoryBookingRepository $bookings): InMemoryPlanCatalog
+    {
+        return new InMemoryPlanCatalog(
+            new Plan(PlanCode::fromString('basic'), new ListPrice),
+            new Plan(PlanCode::fromString('pro'), new PercentageDiscount(15)),
+            new Plan(PlanCode::fromString('enterprise'), new IncludedHours($bookings, 10, 10)),
         );
     }
 
