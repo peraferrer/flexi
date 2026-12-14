@@ -88,7 +88,12 @@ Pasos chicos: un plan por paso del reto (o sub-paso); no mezclar features en un 
 > **VO + Specification con orden explícito en el caso de uso** (D32), **excepciones tipadas + enum de códigos** (D33),
 > **Repository + InMemory** (D34), **`PricingPolicy` como punto de extensión** (D35),
 > **repos en Domain, puertos externos en `Application/Port`** (D36),
-> **ids repetidos se rechazan** (D37), **VOs validan `addRoom`** (D38), **`PlanCode` + `PlanCatalog`, no enum** (D39–D40).
+> **ids repetidos se rechazan** (D37), **VOs validan `addRoom`** (D38), **`PlanCode` + `PlanCatalog`, no enum** (D39–D40),
+> **un enum de errores por módulo + interfaz `ErrorCode`** (D51),
+> **principio de contrato de `Api`: código del spec si lo describe, si no excepción** (D75),
+> **`BookingStatus` enum con transiciones, no State** (D76), **horas incluidas derivadas de las reservas** (D77),
+> **`PricingPolicy` devuelve `Quote`** (D78), **Plan = composición de estrategias registradas en `ApiFactory`** (D79),
+> **módulo `Domain/Plan`; ningún otro módulo de dominio depende de él** (D80).
 
 - `App\Api` (en `src/Api.php`) es la **fachada** que usan los tests: recibe y devuelve
   arrays/escalares. **Sin lógica de negocio**: solo traduce y delega a casos de uso.

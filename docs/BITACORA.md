@@ -938,3 +938,33 @@ se informa aparte (el spec agrega `fee`, no modifica `price`).
 
 **Tests** — `composer check`: Pint ✅ · PHPStan max ✅ · Rector ✅ · Pest 337/337 ✅
 (518 assertions) · coverage **100 %**.
+
+### 2026-12-14 · Paso 2 · 8/8 — Cierre: review, README y resumen
+
+**Code review** — `/code-review high 182025b..HEAD` (subagente en segundo plano):
+**0 hallazgos**.
+
+**`review-checklist`**
+- Correctitud vs spec: cada regla del paso 2 con test unit + smoke; orden de errores de
+  `cancel` verificado con pares simultáneos; canceladas liberan horario ✅.
+- Diseño: `Api` sin lógica; Domain sin Illuminate; Open/Closed (plan nuevo = registro);
+  sin ciclos entre módulos (arch test D80) ✅.
+- PHP 8.3: `strict_types`, `final`, `match` exhaustivo en `BookingStatus`; dinero sin
+  float, redondeo half-up solo en `Money` ✅. Sin `env()`/`dd`/`float` en `src/`.
+- Hallazgo (doc, aplicado): la lista de decisiones de `CLAUDE.md` no incluía D51 ni
+  D72–D80 → actualizada (es la guía que leen los agentes).
+- `/security-review`: sigue diferido al paso 3 (sin I/O externo ni pagos en el paso 2).
+
+**README** — estado del paso 2 ✅; estructura con `Plan/`; patrones (Strategy de precio y
+penalidad, composición de estrategias, Registry, enum con transiciones); sección "Planes
+(paso 2)"; códigos `booking_not_found`, `already_cancelled`, `too_late`; principio de
+contrato de `Api` (D75).
+
+**Resumen del paso 2**
+- 8 commits TDD (`c9ecc14`…`f2df59e` + cierre), decisiones D72–D80, todas tomadas por el
+  usuario salvo detalles D68 informados en cada paso.
+- Tests: 211 → **337** (518 assertions), coverage **100 %**, PHPStan max sin errores.
+- Lecciones: (1) `not->toUse()` sobre un array de namespaces en Pest no verifica nada →
+  toda regla de arquitectura se valida contra una violación real; (2) un dataset que
+  referencia un enum case inexistente rompe la colección de toda la suite; (3) los FQN
+  inline no los corrigen ni Pint ni Rector.
