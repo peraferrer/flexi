@@ -76,8 +76,12 @@ Pasos chicos: un plan por paso del reto (o sub-paso); no mezclar features en un 
 
 ## Arquitectura
 
-> Decisiones de diseño: las toma el usuario. Presentar opciones de patrones con
-> pros/contras + recomendación; registrar elegida y descartadas en la bitácora.
+> Decisiones de diseño (D68): **patrones, arquitectura, reglas de negocio y contratos** las
+> toma el usuario — presentar opciones con pros/contras + recomendación. **Detalles
+> reversibles de bajo impacto** (nombres, carpetas, helpers de tests) los resuelve el agente
+> con criterio de simplicidad, los registra en la bitácora y los informa en el resumen del paso.
+> Criterio anti-sobrediseño: no agregar piezas (clases, interfaces, dependencias, carpetas)
+> sin un requisito del spec que las pida.
 > Decididas: **Hexagonal** (D25), **un caso de uso por clase sin bus** (D26),
 > **Composition Root manual** `ApiFactory` (D27), **VOs para todo incl. IDs** (D28),
 > **Money en centavos** (D29), **modelo rico** (D30), **Domain Events desde paso 1** (D31),

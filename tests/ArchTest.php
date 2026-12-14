@@ -40,11 +40,11 @@ arch('business rule violations extend the domain base exception')
 
 arch('each module owns its error codes: modules do not use other modules\' error enums')
     ->expect('App\Domain\Booking')
-    ->not->toUse(['App\Domain\Customer\CustomerError', 'App\Domain\Room\RoomError'])
+    ->not->toUse([App\Domain\Customer\CustomerError::class, App\Domain\Room\RoomError::class])
     ->and('App\Domain\Customer')
-    ->not->toUse([App\Domain\Booking\BookingError::class, 'App\Domain\Room\RoomError'])
+    ->not->toUse([App\Domain\Booking\BookingError::class, App\Domain\Room\RoomError::class])
     ->and('App\Domain\Room')
-    ->not->toUse([App\Domain\Booking\BookingError::class, 'App\Domain\Customer\CustomerError']);
+    ->not->toUse([App\Domain\Booking\BookingError::class, App\Domain\Customer\CustomerError::class]);
 
 test('every module error enum (*Error) implements ErrorCode', function (): void {
     $files = glob(__DIR__.'/../src/Domain/*/*Error.php') ?: [];
@@ -60,3 +60,7 @@ test('every module error enum (*Error) implements ErrorCode', function (): void 
             ->toBeTrue("{$enum} must implement ErrorCode");
     }
 });
+
+arch('the Api facade does not depend on Laravel (D27)')
+    ->expect(App\Api::class)
+    ->not->toUse('Illuminate');

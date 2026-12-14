@@ -1,0 +1,81 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Infrastructure;
+
+use App\Api;
+use App\Application\Booking\BookRoom;
+use App\Application\Booking\GetBooking;
+use App\Application\Customer\RegisterCustomer;
+use App\Application\Room\RegisterRoom;
+use App\Domain\Booking\Pricing\ListPrice;
+use App\Domain\Booking\Specification\SlotIsAvailable;
+use App\Domain\Customer\PlanCode;
+use App\Infrastructure\Catalog\InMemoryPlanCatalog;
+use App\Infrastructure\Event\InMemoryDomainEventPublisher;
+use App\Infrastructure\Persistence\InMemoryBookingRepository;
+use App\Infrastructure\Persistence\InMemoryCustomerRepository;
+use App\Infrastructure\Persistence\InMemoryRoomRepository;
+use InvalidArgumentException;
+
+/**
+ * Composition Root (D27): the only place that knows concrete implementations.
+ */
+final class ApiFactory
+{
+    /**
+     * External dependencies the caller may inject. Step 3 adds 'payments' and 'mailer'.
+     *
+     * @var list<string>
+     */
+    private const array KNOWN_DEPENDENCIES = [];
+
+    /**
+     * Plans offered by the business. Adding one is registering it here (D40).
+     *
+     * @var list<string>
+     */
+    private const array PLANS = ['basic', 'pro', 'enterprise'];
+
+    /**
+     * @param  array<string, mixed>  $deps
+     */
+    public static function create(array $deps = []): Api
+    {
+        self::rejectUnknown($deps);
+
+        $rooms = new InMemoryRoomRepository;
+        $customers = new InMemoryCustomerRepository;
+        $bookings = new InMemoryBookingRepository;
+        $plans = new InMemoryPlanCatalog(...array_map(PlanCode::fromString(...), self::PLANS));
+
+        return new Api(
+            new RegisterRoom($rooms),
+            new RegisterCustomer($customers, $plans),
+            new BookRoom(
+                $bookings,
+                $rooms,
+                $customers,
+                new SlotIsAvailable($bookings),
+                new ListPrice,
+                new InMemoryDomainEventPublisher,
+            ),
+            new GetBooking($bookings),
+        );
+    }
+
+    /**
+     * Fail fast on typos such as 'payment' instead of 'payments' (D64).
+     *
+     * @param  array<string, mixed>  $deps
+     */
+    private static function rejectUnknown(array $deps): void
+    {
+        $unknown = array_diff(array_keys($deps), self::KNOWN_DEPENDENCIES);
+
+        if ($unknown !== []) {
+            throw new InvalidArgumentException(sprintf('Unknown dependencies: %s.', implode(', ', $unknown)));
+        }
+    }
+}

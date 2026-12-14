@@ -515,3 +515,87 @@ corrigió a mano. Lección: correr Rector antes que Pint.
 
 **Tests** — `composer check`: Pint ✅ · PHPStan max ✅ · Rector ✅ · Pest 178/178 ✅
 (295 assertions) · coverage **100 %**.
+
+### 2026-12-14 · Paso 1 · 7/8 — Decisiones de `Api` y smoke tests
+
+| # | Decisión | Elegida | Alternativa descartada | Motivo |
+|---|----------|---------|------------------------|--------|
+| D64 · A2 | Claves desconocidas en `Api::create($deps)` | **Rechazar** (`InvalidArgumentException`) | Ignorarlas | Fail fast: un typo (`'payment'` por `'payments'`) no deja un adapter sin inyectar en silencio |
+| D65 · A3 | Smoke tests de `Api` | **Sin bootear Laravel** (`tests/Smoke/`) | `tests/Feature` con Laravel | Demuestra que `Api` no depende del framework (D27) y corre más rápido; el test de `/up` sigue en Feature |
+| D66 · A4 | Traducción de excepciones en `Api` | **Helper privado `respond(callable)`** | `try/catch` por método | Un solo lugar para el mapeo; lo reusan `addCustomer`, `book` y luego `cancel`/`pay` |
+
+**A1 (ubicación de `ApiFactory`)** — el usuario eligió `src/Infrastructure/` pero cuestionó
+si "Infrastructure" es el nombre más apropiado; en discusión.
+
+| # | Decisión | Elegida | Alternativas evaluadas | Motivo |
+|---|----------|---------|------------------------|--------|
+| D67 · A1 | Nombre de la capa de adapters y ubicación de `ApiFactory` | **Mantener `Infrastructure/`**; `ApiFactory` en `src/Infrastructure/` | **`Adapter/` + `Bootstrap/`** (vocabulario hexagonal: adapters de puertos + *configurator* de Cockburn); `Adapter/Driving` + `Adapter/Driven`; `Infrastructure/Adapter/` | Se evaluó seriamente la opción hexagonal, pero se priorizó el nombre **más conocido en el mundo PHP/Laravel**: cualquier desarrollador entiende `Infrastructure/` sin explicación. En la entrevista: "es Hexagonal; los adapters viven en `Infrastructure/` por convención del ecosistema" |
+
+**Seguimiento de D67 (ubicación de `ApiFactory`)** — Se evaluó `Infrastructure/Bootstrap/ApiFactory`
+(recomendación inicial del agente: "cada pieza en su carpeta") frente a la raíz de
+`Infrastructure/`. El usuario preguntó si se estaba sobrediseñando; el agente **retiró su
+recomendación**: una carpeta para un solo archivo, sin requisito que anticipe más, es
+estructura por las dudas (mismo argumento descartado en D49).
+→ **`src/Infrastructure/ApiFactory.php`** en la raíz. Moverla después es trivial.
+
+Aclaración de estructura: `Infrastructure/` ya está organizada por responsabilidad técnica
+(`Persistence/`, `Catalog/`, `Event/`; en el paso 3, `Payment/` y `Notification/`), así que
+agregar algo distinto de persistencia no se mezcla. `InMemoryPlanCatalog` queda en
+`Catalog/`: describe *qué* es, no *cómo* se guarda.
+
+### 2026-12-14 · Revisión de sobrediseño y regla de decisiones
+
+**Pregunta del usuario** — "¿No estamos sobrediseñando?". Se hizo el ejercicio de
+trazabilidad: ~40 clases, cada una contrastada con el spec.
+
+| Pieza | ¿Requisito real? |
+|---|---|
+| Punto de extensión de precio, `PlanCatalog` | ✅ "sumar planes sin tocar los existentes" (paso 2) |
+| Puertos + adapters | ✅ PayFlow/Mailer "no se pueden modificar" (paso 3) |
+| Domain Events | ✅ avisos al pagar/cancelar (paso 3) |
+| Orden explícito de validaciones | ✅ "se devuelve el primer error, en este orden" |
+| `Money` en centavos | ✅ half-up exacto; el float falla con ejemplos del spec |
+| IDs tipados | 🟡 sin requisito explícito; justificado por 3 strings consecutivos en `book()` |
+| Enums de error por módulo | 🟡 extensibilidad; los pasos 2 y 3 suman errores |
+
+Descartado explícitamente: Command Bus, Unit of Work, `Clock`, `BookingWindow`, zona por
+location, Driving/Driven, `Bootstrap/`.
+**Conclusión** — diseño rico pero defendible: casi todo responde al spec y lo que no, se
+cortó. Esa trazabilidad es el argumento central para la entrevista.
+
+**Riesgo real detectado** — no en el código sino en el **costo de decidir detalles chicos
+y reversibles** con el mismo rigor que la arquitectura.
+
+| # | Decisión | Regla adoptada |
+|---|----------|----------------|
+| D68 | Qué decisiones se consultan | **Patrones, arquitectura, reglas de negocio y contratos** → el agente presenta opciones y **decide el usuario**. **Detalles reversibles de bajo impacto** (nombres, carpetas, helpers de tests) → el agente aplica el criterio de simplicidad acordado, lo **registra en la bitácora y lo informa en el resumen del paso**; el usuario puede revertirlo |
+
+### 2026-12-14 · Paso 1 · 7/8 — `ApiFactory`, `Api` y smoke tests
+
+**Qué se hizo** (TDD)
+- 🔴 Rojo: `tests/Smoke/Paso1Test.php` (20 casos, **sin bootear Laravel**, D65) + arch test
+  "`Api` no usa Illuminate". Fallaron por `Class "App\Api" not found`.
+- 🟢 Verde:
+  - `Infrastructure\ApiFactory` (Composition Root, D27/D67): arma repos, catálogo
+    (`basic`, `pro`, `enterprise` en una constante: sumar un plan = registrarlo, D40),
+    casos de uso; rechaza claves desconocidas en `$deps` (D64).
+  - `App\Api` (`final readonly`): `create`, `addRoom` (propaga excepciones, D54),
+    `addCustomer`, `book`, `booking`; helper privado `respond()` mapea
+    `DomainRuleViolation` → `['ok' => false, 'error' => código]` (D66).
+- Nueva suite `Smoke` en `phpunit.xml`.
+
+**Cobertura del spec** — Tabla completa del Notion en orden (40.00 → overlap → 30.00 →
+invalid_time ×2 → invalid_people), 1.73 con tarifa 1.15, forma exacta de `booking()`,
+`null` para inexistente y rechazada, los 6 códigos de `book` vía fachada, otra sala y
+contiguas OK, los 3 planes, `unknown_plan`/`duplicate_id`, errores de `addRoom`, `$deps`.
+
+**Hallazgos de PHPStan** — (1) el tipado genérico de `respond()` (`@template` +
+intersección de shapes) era "unresolvable": se simplificó a `array<string, bool|string>`
+documentando la forma en el PHPDoc; (2) comparar la constante vacía `KNOWN_DEPENDENCIES`
+con `[]` "siempre es true" en el paso 1: se simplificó el mensaje. Nada silenciado.
+
+**Detalles resueltos por el agente (D68)** — nombre de la suite `Smoke`; mensaje de error
+de `$deps`; mapeo `BookingView` → array dentro de `Api`.
+
+**Tests** — `composer check`: Pint ✅ · PHPStan max ✅ · Rector ✅ · Pest 198/198 ✅
+(325 assertions) · coverage **100 %**.

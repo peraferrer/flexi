@@ -1,0 +1,119 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Api;
+use App\Domain\Room\Exception\RoomAlreadyExists;
+
+/*
+| Smoke tests for step 1 against the App\Api facade, mirroring the Notion spec.
+| They do not boot Laravel: Api does not depend on the framework (D27, D65).
+*/
+
+beforeEach(function (): void {
+    $this->api = Api::create();
+    $this->api->addRoom('A', 6, '20.00');
+    $this->api->addCustomer('c1', 'basic');
+});
+
+describe('spec examples (room A, capacity 6, rate 20.00)', function (): void {
+    it('replays the Notion table in order', function (): void {
+        expect($this->api->book('b1', 'A', 'c1', '2026-03-02 09:00', '2026-03-02 11:00', 4))
+            ->toBe(['ok' => true, 'price' => '40.00'])
+            ->and($this->api->book('b2', 'A', 'c1', '2026-03-02 10:00', '2026-03-02 12:00', 4))
+            ->toBe(['ok' => false, 'error' => 'overlap'])
+            ->and($this->api->book('b3', 'A', 'c1', '2026-03-02 11:00', '2026-03-02 12:30', 4))
+            ->toBe(['ok' => true, 'price' => '30.00'])
+            ->and($this->api->book('b4', 'A', 'c1', '2026-03-02 07:30', '2026-03-02 09:00', 4))
+            ->toBe(['ok' => false, 'error' => 'invalid_time'])
+            ->and($this->api->book('b5', 'A', 'c1', '2026-03-02 09:15', '2026-03-02 10:00', 4))
+            ->toBe(['ok' => false, 'error' => 'invalid_time'])
+            ->and($this->api->book('b6', 'A', 'c1', '2026-03-02 14:00', '2026-03-02 15:00', 7))
+            ->toBe(['ok' => false, 'error' => 'invalid_people']);
+    });
+
+    it('rounds half up: rate 1.15 for 1.5 hours costs 1.73', function (): void {
+        $this->api->addRoom('B', 4, '1.15');
+
+        expect($this->api->book('b1', 'B', 'c1', '2026-03-02 09:00', '2026-03-02 10:30', 2))
+            ->toBe(['ok' => true, 'price' => '1.73']);
+    });
+});
+
+describe('booking()', function (): void {
+    it('returns the booking with the exact spec shape', function (): void {
+        $this->api->book('b1', 'A', 'c1', '2026-03-02 09:00', '2026-03-02 11:00', 4);
+
+        expect($this->api->booking('b1'))->toBe([
+            'room' => 'A',
+            'customer' => 'c1',
+            'start' => '2026-03-02 09:00',
+            'end' => '2026-03-02 11:00',
+            'people' => 4,
+            'status' => 'confirmed',
+            'price' => '40.00',
+        ]);
+    });
+
+    it('returns null for unknown and rejected bookings', function (): void {
+        $this->api->book('b1', 'A', 'c1', '2026-03-02 09:00', '2026-03-02 11:00', 4);
+        $this->api->book('b2', 'A', 'c1', '2026-03-02 10:00', '2026-03-02 12:00', 4);
+
+        expect($this->api->booking('nope'))->toBeNull()
+            ->and($this->api->booking('b2'))->toBeNull();
+    });
+});
+
+describe('book() errors through the facade', function (): void {
+    it('reports every error code of the spec', function (array $args, string $error): void {
+        $this->api->book('b1', 'A', 'c1', '2026-03-02 09:00', '2026-03-02 11:00', 4);
+
+        expect($this->api->book(...$args))->toBe(['ok' => false, 'error' => $error]);
+    })->with([
+        'duplicate_id' => [['b1', 'A', 'c1', '2026-03-02 13:00', '2026-03-02 14:00', 2], 'duplicate_id'],
+        'room_not_found' => [['b2', 'Z', 'c1', '2026-03-02 13:00', '2026-03-02 14:00', 2], 'room_not_found'],
+        'customer_not_found' => [['b2', 'A', 'c9', '2026-03-02 13:00', '2026-03-02 14:00', 2], 'customer_not_found'],
+        'invalid_time' => [['b2', 'A', 'c1', '2026-03-02 19:00', '2026-03-02 20:30', 2], 'invalid_time'],
+        'invalid_people' => [['b2', 'A', 'c1', '2026-03-02 13:00', '2026-03-02 14:00', 0], 'invalid_people'],
+        'overlap' => [['b2', 'A', 'c1', '2026-03-02 10:30', '2026-03-02 11:30', 2], 'overlap'],
+    ]);
+
+    it('allows the same slot in another room and contiguous bookings', function (): void {
+        $this->api->addRoom('B', 4, '10.00');
+        $this->api->book('b1', 'A', 'c1', '2026-03-02 09:00', '2026-03-02 11:00', 4);
+
+        expect($this->api->book('b2', 'B', 'c1', '2026-03-02 09:00', '2026-03-02 11:00', 2)['ok'])->toBeTrue()
+            ->and($this->api->book('b3', 'A', 'c1', '2026-03-02 11:00', '2026-03-02 12:00', 2)['ok'])->toBeTrue();
+    });
+});
+
+describe('addCustomer()', function (): void {
+    it('registers customers on every offered plan', function (string $plan): void {
+        expect($this->api->addCustomer('new', $plan))->toBe(['ok' => true]);
+    })->with(['basic', 'pro', 'enterprise']);
+
+    it('rejects unknown plans and duplicate ids', function (): void {
+        expect($this->api->addCustomer('c2', 'gold'))->toBe(['ok' => false, 'error' => 'unknown_plan'])
+            ->and($this->api->addCustomer('c1', 'pro'))->toBe(['ok' => false, 'error' => 'duplicate_id']);
+    });
+});
+
+describe('addRoom()', function (): void {
+    it('throws on a duplicate room id, as it has no error channel (D54)', function (): void {
+        $this->api->addRoom('A', 4, '10.00');
+    })->throws(RoomAlreadyExists::class);
+
+    it('throws on invalid room data (D38)', function (): void {
+        $this->api->addRoom('C', 0, '10.00');
+    })->throws(InvalidArgumentException::class);
+});
+
+describe('Api::create()', function (): void {
+    it('builds independent instances', function (): void {
+        expect(Api::create()->booking('b1'))->toBeNull();
+    });
+
+    it('rejects unknown dependencies (D64)', function (): void {
+        Api::create(['payment' => new stdClass]);
+    })->throws(InvalidArgumentException::class, 'payment');
+});
