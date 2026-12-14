@@ -473,3 +473,45 @@ funcionaba con la suite completa pero fallaba al correr un archivo suelto. Se mo
 **Gate** — Pint reordenó imports y quitó uno sin uso (generado por script); se aplicó
 `lint:fix`. `composer check`: Pint ✅ · PHPStan max ✅ · Rector ✅ · Pest 148/148 ✅
 (251 assertions) · coverage **100 %**.
+
+### 2026-12-14 · Paso 1 · 6/8 — Decisiones de casos de uso
+
+**Forzado por el spec (no es decisión)** — Los commands llevan **primitivos**, no VOs: si
+`Api` construyera el `TimeSlot` antes de llamar al caso de uso, `invalid_time` saltaría
+antes que `room_not_found` y se rompería el orden del spec. Cada caso de uso arma los VOs
+en el orden correcto.
+
+| # | Decisión | Elegida | Alternativas descartadas | Motivo |
+|---|----------|---------|--------------------------|--------|
+| D60 · U1 | Retorno de `BookRoom` | **El precio (`Money`)** | Nada (CQS estricto) + consulta; `BookingView` | Pragmático: `Api` necesita el precio para responder; un solo llamado |
+| D61 · U2 | Retorno de `GetBooking` | **DTO `BookingView`** (readonly, datos formateados) | Entidad `Booking` | `Api` no toca entidades del dominio: frontera hexagonal limpia |
+| D62 · U3 | Id vacío de sala/cliente en `book()` | **`room_not_found` / `customer_not_found`**; `bookingId` vacío → excepción | Excepción para todos | Ningún registro tiene id vacío → "no existe" es cierto y respeta el orden del spec |
+| D63 · U4 | Método de entrada | **`handle(Command)`** | `__invoke`; `execute` | Explícito y coherente con Command/Handler (D26) |
+
+### 2026-12-14 · Paso 1 · 6/8 — Casos de uso
+
+**Qué se hizo** (TDD)
+- 🔴 Rojo: 30 tests en `tests/Unit/Application/` (repos InMemory reales, sin mocks).
+  Fallaron por clases inexistentes.
+- 🟢 Verde:
+  - `RegisterRoom` (+ command): duplicado → `RoomAlreadyExists`; datos inválidos →
+    `InvalidArgumentException` (D38).
+  - `RegisterCustomer` (+ command): `duplicate_id` antes que `unknown_plan` (D43).
+  - `BookRoom` (+ command con primitivos): orden explícito del spec → precio vía
+    `PricingPolicy` → `Booking::confirm` → `save` → `publish(...pullEvents())` → devuelve
+    `Money` (D60).
+  - `GetBooking` → `BookingView` (D61), `null` para id desconocido o vacío.
+- `RoomNotFound`/`CustomerNotFound::withId()` pasan a recibir **string**: un id vacío no
+  es un `RoomId` válido, pero "no existe" es cierto (D62).
+
+**Tests destacados** — dataset de **pares de errores simultáneos** que verifica el orden
+del spec (duplicate → room → customer → time → people → overlap); una reserva rechazada
+no se guarda ni publica eventos; ids vacíos (D62).
+
+**Fricción de herramientas** — `lint:fix` y `rector:fix` corridos seguidos se pisaron el
+formato (Rector reescribe y Pint vuelve a formatear); se resolvió con un segundo
+`lint:fix`. Quedó un FQN inline (`\App\Domain\Booking\Booking`) que Pint no importó: se
+corrigió a mano. Lección: correr Rector antes que Pint.
+
+**Tests** — `composer check`: Pint ✅ · PHPStan max ✅ · Rector ✅ · Pest 178/178 ✅
+(295 assertions) · coverage **100 %**.

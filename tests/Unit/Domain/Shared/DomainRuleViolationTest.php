@@ -26,10 +26,10 @@ it('exposes the spec error code and a helpful message', function (DomainRuleViol
 })->with([
     'duplicate booking' => [fn (): DuplicateBookingId => DuplicateBookingId::withId(BookingId::fromString('b1')), 'duplicate_id', 'b1'],
     'overlap' => [fn (): SlotOverlaps => SlotOverlaps::inRoom(RoomId::fromString('A')), 'overlap', 'A'],
-    'room not found' => [fn (): RoomNotFound => RoomNotFound::withId(RoomId::fromString('Z')), 'room_not_found', 'Z'],
+    'room not found' => [fn (): RoomNotFound => RoomNotFound::withId('Z'), 'room_not_found', 'Z'],
     'duplicate room' => [fn (): RoomAlreadyExists => RoomAlreadyExists::withId(RoomId::fromString('A')), 'duplicate_id', 'A'],
     'invalid people' => [fn (): InvalidPeople => InvalidPeople::forCapacity(7, Capacity::of(6)), 'invalid_people', '7'],
-    'customer not found' => [fn (): CustomerNotFound => CustomerNotFound::withId(CustomerId::fromString('c9')), 'customer_not_found', 'c9'],
+    'customer not found' => [fn (): CustomerNotFound => CustomerNotFound::withId('c9'), 'customer_not_found', 'c9'],
     'duplicate customer' => [fn (): CustomerAlreadyExists => CustomerAlreadyExists::withId(CustomerId::fromString('c1')), 'duplicate_id', 'c1'],
     'unknown plan' => [fn (): UnknownPlan => UnknownPlan::withCode(PlanCode::fromString('gold')), 'unknown_plan', 'gold'],
 ]);

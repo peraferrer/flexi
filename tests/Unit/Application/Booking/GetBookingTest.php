@@ -1,0 +1,27 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Application\Booking\BookingView;
+use App\Application\Booking\GetBooking;
+use App\Infrastructure\Persistence\InMemoryBookingRepository;
+
+it('returns a read model with formatted data (D61)', function (): void {
+    $bookings = new InMemoryBookingRepository;
+    $bookings->save(bookingFor('b1', 'A'));
+
+    $view = (new GetBooking($bookings))->handle('b1');
+
+    expect($view)->toBeInstanceOf(BookingView::class)
+        ->and($view?->room)->toBe('A')
+        ->and($view?->customer)->toBe('c1')
+        ->and($view?->start)->toBe('2026-03-02 09:00')
+        ->and($view?->end)->toBe('2026-03-02 11:00')
+        ->and($view?->people)->toBe(2)
+        ->and($view?->status)->toBe('confirmed')
+        ->and($view?->price)->toBe('40.00');
+});
+
+it('returns null for unknown or blank ids', function (string $id): void {
+    expect((new GetBooking(new InMemoryBookingRepository))->handle($id))->toBeNull();
+})->with(['unknown' => ['b9'], 'blank' => ['']]);

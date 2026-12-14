@@ -18,6 +18,8 @@ Por cada paso del plan:
 3. **Refactor** — nombres, duplicación, value objects. Tests siguen verdes.
 4. **Gate** — `composer check` (Pint + PHPStan max + Rector + Pest con coverage ≥ 90 %).
    Para ver el reporte de coverage legible: `PAO_DISABLE=1 vendor/bin/pest --coverage`.
+   Si hay que corregir formato: **primero `composer rector:fix`, después `composer lint:fix`**
+   (Rector reescribe código y Pint lo formatea; al revés se pisan).
 5. Reportar el resultado real. Si algo falla, mostrar el error; no maquillar.
 
 Reglas:
