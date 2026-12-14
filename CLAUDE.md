@@ -38,8 +38,10 @@ coverage completo: `PAO_DISABLE=1 vendor/bin/pest --coverage`.
   passwords, URLs de servicios ni credenciales hardcodeadas. Configuración vía `config/*.php`
   + `env()` **solo dentro de `config/`**; el código lee `config()`, nunca `env()`.
 - **No leer ni modificar `.env`** (sí `.env.example`, sin valores reales).
-- No `git push`, `git push --force`, `git reset --hard`, `rm -rf` ni reescribir historia.
-  Commits solo cuando el usuario lo pide.
+- **Commits y push solo con OK explícito del usuario, cada vez.** Al cerrar un paso,
+  *proponer* el commit (archivos + mensaje) y esperar aprobación. Un "sí" a un plan
+  no autoriza commitear. `git push` está bloqueado: lo hace el usuario.
+- No `git push --force`, `git reset --hard`, `git clean`, `rm -rf` ni reescribir historia.
 - No tocar los clientes externos de PayFlow/Mailer (paso 3): se adaptan, no se modifican.
 - No desactivar tests, bajar el umbral de coverage, ni agregar `@phpstan-ignore` /
   baseline para que algo "pase". Si hace falta, se discute.
@@ -134,3 +136,5 @@ agentes), ambos entregables.
 
 - Commits chicos, Conventional Commits en inglés (`feat:`, `test:`, `refactor:`, `docs:`).
 - Un commit por paso verde del plan; nunca commitear con `composer check` en rojo.
+- Flujo: `composer check` verde → mostrar `git status` + mensaje propuesto → esperar OK →
+  recién ahí `git commit`.

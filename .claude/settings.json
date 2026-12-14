@@ -44,7 +44,13 @@
       "Bash(php artisan:*)",
       "Bash(brew:*)",
       "Bash(pecl:*)",
-      "Bash(npm:*)"
+      "Bash(npm:*)",
+      "Bash(git commit:*)",
+      "Bash(git merge:*)",
+      "Bash(git rebase:*)",
+      "Bash(git tag:*)",
+      "Bash(git checkout:*)",
+      "Bash(git restore:*)"
     ]
   }
 }

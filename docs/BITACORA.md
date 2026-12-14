@@ -112,3 +112,19 @@ Pest 8/8 ✅ (17 assertions: 7 arch + 1 smoke `/up`) · coverage ⏳ (sin códig
 Skills/comandos de Claude Code usados en la sesión: Notion MCP (lectura del spec),
 AskUserQuestion (decisiones D1–D3), tareas en background (instalación brew), memoria
 persistente (flujo de trabajo del usuario).
+
+### 2026-12-14 · Restricción: commits solo con OK explícito
+
+**Qué pasó** — El commit inicial (`3526c5e`) se hizo interpretando un "sí" al plan
+general como autorización. El usuario lo corrigió: commit/push siempre con OK explícito.
+
+**Decisiones**
+| # | Decisión | Motivo |
+|---|----------|--------|
+| D23 | `git commit`, `merge`, `rebase`, `tag`, `checkout`, `restore` pasan a `ask` en `.claude/settings.json`; `git push` sigue en `deny` | Control humano sobre el historial, impuesto por permisos y no solo por convención |
+| D24 | `CLAUDE.md`: el agente *propone* commit (status + mensaje) y espera OK; aprobar un plan no autoriza commitear | Evitar interpretar aprobaciones genéricas como autorización |
+
+**Claude Code** — Regla guardada también en la memoria persistente del agente.
+
+**Aprendizaje** — Las autorizaciones deben ser específicas por acción irreversible o
+visible hacia afuera; ante la duda, preguntar.
