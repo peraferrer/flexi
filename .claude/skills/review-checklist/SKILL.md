@@ -31,6 +31,10 @@ Correr `/code-review` sobre el diff; luego revisar esto y reportar hallazgos com
 - [ ] Tests describen comportamiento, no implementación; sin mocks innecesarios.
 
 ## Seguridad (`/security-review` si hay I/O externo o pagos)
+
+`/security-review` compara contra `origin/HEAD` (solo lo no subido); para el repo completo,
+usar un subagente con foco de seguridad.
+
 - [ ] Sin secretos ni `env()` fuera de `config/`.
 - [ ] Input validado en la frontera; sin stack traces en respuestas.
 - [ ] Pagos idempotentes; timeouts/fallos de terceros manejados; avisos no se duplican.

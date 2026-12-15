@@ -1429,3 +1429,20 @@ evaluadora" o "el enunciado (Notion)". `git grep` no encuentra menciones.
 **Límite** — Las versiones anteriores siguen en el historial de git (19 líneas). Borrarlas
 exige reescribir la historia y hacer `push --force`, que `CLAUDE.md` prohíbe: queda a
 decisión del usuario, o se resuelve al pasar el repo a privado.
+
+### 2026-12-15 · `CLAUDE.md` y skills al día
+
+**Qué se hizo** — Revisión de la configuración del agente publicada en GitHub (idéntica a la
+local; sin datos sensibles: `settings.local.json` nunca se subió). Se corrigió lo
+desactualizado:
+- `CLAUDE.md` y `php83-best-practices`: los errores ya no dicen "excepciones o result
+  objects, a decidir"; dicen lo decidido (D33, D51).
+- `CLAUDE.md`: se suman D92 y D93 a la lista de decisiones; el entorno se describe como
+  requisito (PHP 8.3 + coverage) y la ruta de Homebrew queda como ejemplo de la máquina
+  donde se construyó.
+- `laravel13-conventions`: `config/flexi.php` no existe; queda en condicional.
+- `bitacora-entry`: las entradas van al final del archivo.
+- `CLAUDE.md` y `review-checklist`: `/security-review` solo revisa lo no subido; para el
+  repo completo, un subagente.
+
+Sin cambios de código.

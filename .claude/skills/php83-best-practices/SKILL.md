@@ -14,8 +14,8 @@ description: Buenas prácticas de PHP 8.3 aplicadas a Flexi (tipos, inmutabilida
 - Constantes tipadas de clase (PHP 8.3): `private const int MAX_HOURS = 8;`.
 - `#[\Override]` (PHP 8.3) en métodos que implementan/override interfaces.
 - `match` en vez de `switch`; early return; sin `else` innecesario.
-- Excepciones de dominio específicas (`final class RoomNotFound extends DomainException`)
-  o result objects — según la decisión del paso 1, aplicada consistentemente.
+- Errores de negocio como excepciones tipadas que extienden `DomainRuleViolation`, cada una
+  con su código del enum de errores del módulo (D33, D51); `Api` las traduce al array del spec.
 - **Dinero**: enteros en centavos (`int`) con redondeo half-up explícito
   (`intdiv`/aritmética entera) o `bcmath`; jamás `float` para montos.
 - **Fechas**: `DateTimeImmutable::createFromFormat('!Y-m-d H:i', $s)` + verificar

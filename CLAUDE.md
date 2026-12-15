@@ -6,10 +6,10 @@ Respondé en español; código, identificadores y commits en inglés.
 
 ## Entorno
 
-- PHP del proyecto: **8.3**, en `/opt/homebrew/opt/php@8.3/bin`. El `php` por defecto del
-  sistema es 8.6: antes de cualquier comando PHP/Composer, anteponer
-  `export PATH="/opt/homebrew/opt/php@8.3/bin:$PATH"`. Verificar con `php -v` si hay dudas.
-- Coverage con `pcov` (ya instalado).
+- PHP del proyecto: **8.3** (verificar con `php -v`) y una extensión de coverage (`pcov`
+  o Xdebug). Si el `php` por defecto es otra versión, anteponer el PHP 8.3 al `PATH` antes
+  de cualquier comando PHP/Composer. En la máquina donde se construyó (Homebrew, 8.6 por
+  defecto): `export PATH="/opt/homebrew/opt/php@8.3/bin:$PATH"`.
 
 ## Comandos permitidos
 
@@ -69,6 +69,8 @@ coverage completo: `PAO_DISABLE=1 vendor/bin/pest --coverage`.
    Reportar el resultado real (si falla, mostrar el output; no decir "debería andar").
 5. **Code review** — al cerrar cada plan o paso relevante: `/code-review` + skill
    `review-checklist` + `/security-review` cuando haya I/O externo, pagos o input del usuario.
+   `/security-review` compara contra `origin/HEAD`: solo revisa lo que no se subió. Para
+   auditar el repo completo, usar un subagente con foco de seguridad.
    Aplicar fixes y volver a correr `composer check`.
 6. **Bitácora** — agregar entrada en `docs/BITACORA.md` (ver abajo).
 
@@ -99,6 +101,7 @@ Pasos chicos: un plan por paso del reto (o sub-paso); no mezclar features en un 
 > **outbox alimentado por suscriptor de Domain Events** (D86), **errores de pago como excepciones tipadas** (D87),
 > **idempotencia: estado + `bookingId` como clave** (D88), **clientes externos en `external/`, fuera de `App\`** (D89),
 > **clave de idempotencia por intento de pago** (D90), **resultado incierto → `payment_unavailable` + reserva por verificar** (D91),
+> **repo limpio: sin DB, modelos ni frontend del skeleton** (D92), **Laravel como capa de entrega, no base del dominio** (D93),
 > **`booking()` muestra `'payment' => 'to_verify'` en ese caso** (D94),
 > **requerimientos resumidos con palabras propias, no copia del Notion** (D95).
 
@@ -112,9 +115,9 @@ Pasos chicos: un plan por paso del reto (o sub-paso); no mezclar features en un 
 - Dependencias apuntan hacia adentro: Infrastructure → Application → Domain.
 - Extensión por planes (paso 2): Strategy + registro de planes; sumar un plan **no**
   modifica los existentes (Open/Closed).
-- Errores de negocio como resultado (`['ok' => false, 'error' => 'overlap']`) traducidos en
-  `Api`; dentro del dominio usar excepciones de dominio tipadas o result objects (decidir en
-  el plan del paso 1 y respetarlo).
+- Errores de negocio: dentro del dominio, excepciones tipadas que extienden
+  `DomainRuleViolation`, con un enum de códigos por módulo (D33, D51); `Api` las traduce a
+  `['ok' => false, 'error' => 'overlap']`.
 
 ## Estándares PHP 8.3 / Laravel 13
 

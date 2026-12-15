@@ -14,8 +14,9 @@ description: Cómo usar Laravel 13 en Flexi sin acoplar el dominio (contenedor, 
   repos en memoria, casos de uso y adapters; `$deps` permite inyectar `payments` y
   `mailer` (paso 3). El contenedor de Laravel no arma el dominio (D27); nunca `app()`
   dentro de Domain/Application.
-- Configuración: `config/flexi.php` con `env()` solo ahí; el código recibe valores por
-  constructor (no `config()` dentro de Domain/Application).
+- Configuración: hoy no hay configuración propia (`config/` solo tiene `app.php` y
+  `logging.php`). Si hiciera falta, un `config/flexi.php` con `env()` solo ahí; el código
+  recibe valores por constructor (no `config()` dentro de Domain/Application).
 - Sin facades ni helpers globales en Domain/Application. En Infrastructure, preferir
   inyección de contratos (`Illuminate\Contracts\...`) sobre facades.
 - Tests: Unit y Smoke (`tests/Smoke/`, contra `App\Api`) **sin bootear Laravel** (D65);

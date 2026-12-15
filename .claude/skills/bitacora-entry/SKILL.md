@@ -5,7 +5,7 @@ description: Agregar una entrada a docs/BITACORA.md. Usar tras cada plan aprobad
 
 # Entrada de bitácora
 
-Agregar al final de la sección "Registro" de `docs/BITACORA.md`:
+Agregar al final de `docs/BITACORA.md`:
 
 ```markdown
 ### AAAA-MM-DD · <Paso/tema>
