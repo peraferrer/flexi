@@ -1347,12 +1347,12 @@ reemplazo de los clientes supuestos). Remite a esta bitácora para el detalle.
 | Métrica | Valor |
 |---|---|
 | Pasos | 3 (reservas → planes y cancelación → pago y avisos), 2026-12-14 a 2026-12-15 |
-| Commits | 34, con OK explícito del usuario (salvo el primero, origen de D23/D24) |
-| Decisiones | D1–D94: patrones, arquitectura, reglas y contratos decididos por el usuario; detalles D68 informados |
+| Commits | 36, con OK explícito del usuario (salvo el primero, origen de D23/D24) |
+| Decisiones | D1–D95: patrones, arquitectura, reglas y contratos decididos por el usuario; detalles D68 informados |
 | Tests | 459 (786 assertions): unit, smoke por paso contra `App\Api`, arch tests y `/up` |
 | Calidad | coverage 100 %, PHPStan max sin ignores ni baseline, Pint, Rector |
 | Reviews | `/code-review` + `review-checklist` por paso; revisión de seguridad en el paso 3 |
-| Entregables | [README](../README.md), [`DECISIONES.md`](DECISIONES.md), [`SPEC-COVERAGE.md`](SPEC-COVERAGE.md), [`AGENTS-WORKFLOW.md`](AGENTS-WORKFLOW.md), esta bitácora |
+| Entregables | [README](../README.md), [`DECISIONES.md`](DECISIONES.md), [`REQUERIMIENTOS.md`](REQUERIMIENTOS.md), [`SPEC-COVERAGE.md`](SPEC-COVERAGE.md), [`AGENTS-WORKFLOW.md`](AGENTS-WORKFLOW.md), esta bitácora |
 
 **Pendientes conocidos**
 - Reemplazar los clientes **supuestos** de PayFlow y Mailer cuando lleguen
@@ -1402,3 +1402,16 @@ pasos del README como un evaluador.
 - Con `composer setup` (install + `.env` desde `.env.example` + `APP_KEY`), `composer check`
   pasa con 459/459 y coverage 100 %, sin warnings. Smoke: Paso1 46, Paso2 21, Paso3 26.
 - README: "Cómo validarlo" pasa de `composer install` a `composer setup` y aclara el warning.
+
+### 2026-12-15 · Requerimientos en el repo (`docs/REQUERIMIENTOS.md`)
+
+**Pedido del usuario** — Sumar el contenido del Notion como documento de requerimientos.
+
+| # | Decisión | Elegida | Alternativas descartadas | Motivo |
+|---|---|---|---|---|
+| D95 | Cómo llevar el enunciado al repo | **Resumen con palabras propias**, que remite al Notion como texto oficial y aclara que no es copia | Copia textual (con permiso del evaluador o con el repo privado); resumen ahora y copia después | El repo es público y el enunciado es material de Assist 365: copiarlo lo publica entero, incluso para futuros candidatos. El usuario pidió dejar la decisión explícita: figura en el propio documento, en `DECISIONES.md` y en `CLAUDE.md` |
+
+**Qué se hizo** — Se leyó el Notion con el MCP y se reescribió: marco, API, errores en el
+orden del spec, ejemplos, tabla de planes y reglas de pago y avisos. Señala que
+`docs/payflow.md` y `docs/mailer.md` no se recibieron (D81). Enlazado desde el README y
+`SPEC-COVERAGE.md`. Sin cambios de código.

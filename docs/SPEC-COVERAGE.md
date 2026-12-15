@@ -9,7 +9,7 @@ vendor/bin/pest tests/Smoke                 # aceptación: los 3 pasos
 vendor/bin/pest tests/Smoke --filter=Paso2  # un paso
 ```
 
-Las interpretaciones de huecos del spec (D-números) están en
+Las reglas, resumidas, están en [`REQUERIMIENTOS.md`](REQUERIMIENTOS.md). Las interpretaciones de huecos del spec (D-números) están en
 [`DECISIONES.md`](DECISIONES.md) y el porqué de cada una, en la [bitácora](BITACORA.md).
 
 ## Paso 1 · Reservas — `tests/Smoke/Paso1Test.php`

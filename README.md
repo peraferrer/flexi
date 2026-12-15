@@ -73,7 +73,7 @@ modelaron como **supuestos** en [`external/`](external/README.md) (D81). Consecu
 | Clientes externos en `external/`, fuera de `App\` | Se reemplazan cuando lleguen los docs reales sin tocar el dominio |
 | Repo limpio: sin DB, modelos ni frontend del skeleton | Cada archivo que queda responde a un requisito |
 
-Detalle por tema en [`docs/DECISIONES.md`](docs/DECISIONES.md). Las 94 decisiones, con
+Detalle por tema en [`docs/DECISIONES.md`](docs/DECISIONES.md). Las 95 decisiones, con
 alternativas descartadas y motivo, en la [bitácora](docs/BITACORA.md).
 
 ## Estructura
@@ -93,9 +93,10 @@ docs/                Decisiones, cobertura del spec, bitácora, planes, trabajo 
 
 | Doc | Contenido |
 |---|---|
+| [`docs/REQUERIMIENTOS.md`](docs/REQUERIMIENTOS.md) | Lo que pide el reto, resumido con nuestras palabras (el oficial es el Notion, D95) |
 | [`docs/SPEC-COVERAGE.md`](docs/SPEC-COVERAGE.md) | Cada regla del Notion → el test que la verifica |
 | [`docs/DECISIONES.md`](docs/DECISIONES.md) | Decisiones técnicas y patrones, por tema |
-| [`docs/BITACORA.md`](docs/BITACORA.md) | Registro cronológico: decisiones D1–D94, tests y reviews |
+| [`docs/BITACORA.md`](docs/BITACORA.md) | Registro cronológico: decisiones D1–D95, tests y reviews |
 | [`docs/plans/`](docs/plans/) | Planes aprobados de cada paso |
 | [`docs/AGENTS-WORKFLOW.md`](docs/AGENTS-WORKFLOW.md) | Cómo trabajamos con agentes |
 | [`CLAUDE.md`](CLAUDE.md) | Instrucciones y restricciones para el agente |

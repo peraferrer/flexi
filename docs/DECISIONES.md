@@ -1,7 +1,7 @@
 # Decisiones técnicas
 
 Detalle por tema. El resumen está en el [README](../README.md); cada decisión, con
-alternativas descartadas y motivo, está numerada (D1…D94) en la [bitácora](BITACORA.md),
+alternativas descartadas y motivo, está numerada (D1…D95) en la [bitácora](BITACORA.md),
 y la verificación de cada regla del spec, en [`SPEC-COVERAGE.md`](SPEC-COVERAGE.md).
 
 ## Arquitectura
@@ -146,6 +146,12 @@ ninguno lo describe, es input corrupto y se lanza una excepción.**
   y `payments` / `mailer` de otro tipo. Sin ellas, `pay()` que necesite cobrar o un flush con
   avisos pendientes lanzan `LogicException` (D83).
 - En `pay()`, un id vacío da `booking_not_found` (D75).
+
+## Documentación
+
+- **Requerimientos con nuestras palabras, no copia del Notion** (D95): el repo es público y
+  el enunciado es material del evaluador; [`REQUERIMIENTOS.md`](REQUERIMIENTOS.md) lo
+  resume, aclara que el texto oficial es el Notion y que no se reproduce textual.
 
 ## Lo que se descartó por sobrediseño
 
