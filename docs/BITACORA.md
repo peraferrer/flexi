@@ -1301,3 +1301,32 @@ que verificarlo.
 **Tests** — `composer check`: Pint ✅ · PHPStan max ✅ · Rector ✅ · Pest 431/431 ✅
 (744 assertions) · coverage **100 %**; `/up` responde (Feature) y `php artisan --version`
 arranca (Laravel 13.46.0).
+
+### 2026-12-15 · Validación por el evaluador: smoke, cobertura del spec y README
+
+**Pregunta del usuario** — "Si soy Gian de Assist 365, ¿cómo valido que funcione según el
+Notion?". Diagnóstico: cada regla tenía tests, pero no había una vía rápida para el
+evaluador: el README mezclaba el uso con 93 decisiones, no había una matriz regla → test,
+dos reglas estaban cubiertas solo con unit tests y no se sabía cómo correría el evaluador
+sus `tests/paso-N.php`.
+
+**Qué se hizo**
+- **Smoke de los huecos** (`Paso1Test`, 23 casos vía `App\Api`): tabla completa de
+  `invalid_time` (4 válidos, 14 inválidos) y orden de errores de `book()` con 5 pares.
+  Pasaron en verde de entrada (el código ya cumplía); se verificó que pueden fallar
+  rompiendo temporalmente el máximo de 8 h → 1 falla, y se restauró.
+- **Tests del evaluador**: un `tests/paso-1.php` temporal confirmó que
+  `vendor/bin/pest tests/paso-1.php` lo corre y que la suite completa no lo toma (busca
+  `*Test.php`). Documentado en el README; archivo borrado.
+- **`docs/SPEC-COVERAGE.md`**: cada regla del Notion (pasos 1–3) → smoke y unit que la
+  verifican; se comprobó que existen todos los archivos citados.
+- **README corto** (pedido del usuario): estado, cómo validarlo, **advertencia del paso 3**
+  (con los clientes reales `Api::create` hoy lanza `InvalidArgumentException`, y qué se
+  reemplaza), arquitectura con diagrama, 10 decisiones clave en una línea, estructura y
+  mapa de docs. El detalle por tema pasó a **`docs/DECISIONES.md`**.
+
+**Detalles D68** — nombres de los docs (`SPEC-COVERAGE.md`, `DECISIONES.md`) y formato de
+la matriz (regla → smoke → unit).
+
+**Tests** — `composer check`: Pint ✅ · PHPStan max ✅ · Rector ✅ · Pest 454/454 ✅
+(767 assertions) · coverage **100 %**.
