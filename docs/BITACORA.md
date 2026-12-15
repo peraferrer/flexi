@@ -1186,3 +1186,48 @@ genérico: `@template TValue of string|null`, `callable(): array<string, TValue>
 
 **Tests** — `composer check`: Pint ✅ · PHPStan max ✅ · Rector ✅ · Pest 417/417 ✅
 (712 assertions) · coverage **100 %**.
+
+### 2026-12-15 · Paso 3 · 7/7 — Cierre: reviews, fixes, README
+
+**Reviews**
+- `/code-review high 2118610..HEAD` (subagente en segundo plano): 4 hallazgos importantes.
+- `/security-review`: el comando no corre sin `origin` (`git diff origin/HEAD...` falla);
+  se reemplazó por un subagente con el mismo foco sobre `2118610..HEAD`: 1 medio, 2 bajos.
+- `review-checklist`: sin `env()`/`dd`/`dump`/`float` en `src/` ni `external/`; sin
+  mensajes ni trazas expuestos; los 4 `catch` son específicos.
+
+| Hallazgo | Origen | Resolución |
+|---|---|---|
+| Tras un rechazo, reintentar con la misma clave devuelve el mismo rechazo para siempre (el fake lo escondía) | code review | **D90**: clave por intento; el fake ahora guarda los rechazos por clave |
+| `bookingId` como clave solo es único dentro de una instancia en memoria | ambos | Documentado como límite (D90) |
+| Timeout que cobró y luego se cancela: el cobro queda sin rastro | code review | **D91**: la reserva queda "pago por verificar", también cancelada |
+| Aprobación sin transacción sale de `Api` como excepción cruda | ambos | **D91**: `payment_unavailable` |
+| Avisos: entrega "al menos una vez" | security | Documentado en el README |
+
+**Decisiones**
+
+| # | Decisión | Elegida | Alternativas descartadas | Motivo |
+|---|----------|---------|--------------------------|--------|
+| D90 | Clave de idempotencia (refina D88) | **Por intento: `PaymentReference` `{bookingId}#{n}`**; `Booking` guarda `n`; rechazo → `n+1`; incierto → misma clave | + referencia única generada (puerto `IdGenerator`); mantener `bookingId` | Un gateway responde una clave usada con su primer resultado: con una sola clave, un rechazo sería definitivo. La referencia única global agrega un puerto sin requisito en un sistema en memoria |
+| D91 | Resultado incierto (timeout, aprobado sin transacción) | **`payment_unavailable` + reserva `confirmed` marcada "pago por verificar"** (`hasPaymentToVerify`), conservada al cancelar | Solo mapear la aprobación sin id; dejarlo como estaba | Cumple el spec (sigue `confirmed` y reintentable), no expone excepciones internas y un cobro oculto deja rastro. Conciliación/reembolso fuera de alcance |
+
+**Detalles D68** — `PayBooking` guarda la reserva también cuando el cobro falla (registra el
+intento); el principio "el cobro no cambia el estado" se mantiene: sigue `confirmed`.
+`PaymentRejected`/`PaymentUnavailable` pasan a construirse con la referencia del intento.
+
+**Pendiente de aprobación** — `rector.php`: `withPreparedSets(earlyReturn: true)` está
+deprecado (Rector avisa que sus reglas pasaron a `codeQuality`/`codingStyle`).
+
+**Tests** — `composer check`: Pint ✅ · PHPStan max ✅ · Rector ✅ · Pest 431/431 ✅
+(744 assertions) · coverage **100 %**.
+
+**Resumen del paso 3**
+- 7 commits TDD (`5aed531`…`a639c4b` + cierre), decisiones D81–D91, todas tomadas por el
+  usuario salvo detalles D68 informados en cada paso.
+- Tests: 337 → **431**, coverage **100 %**, PHPStan max sin errores.
+- Lecciones: (1) un fake demasiado amable esconde bugs: el de PayFlow no guardaba los
+  rechazos por clave y ocultó que el reintento era imposible; los fakes deben cumplir el
+  contrato completo, no solo el camino feliz. (2) Ampliar un tipo compartido (`respond()`)
+  debilita a todos sus usuarios: `@template` lo resolvió sin tocar firmas. (3) Dos reviews
+  independientes (código y seguridad) se solaparon en 2 hallazgos y cada uno encontró algo
+  que el otro no.

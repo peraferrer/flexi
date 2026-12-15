@@ -93,7 +93,12 @@ Pasos chicos: un plan por paso del reto (o sub-paso); no mezclar features en un 
 > **principio de contrato de `Api`: código del spec si lo describe, si no excepción** (D75),
 > **`BookingStatus` enum con transiciones, no State** (D76), **horas incluidas derivadas de las reservas** (D77),
 > **`PricingPolicy` devuelve `Quote`** (D78), **Plan = composición de estrategias registradas en `ApiFactory`** (D79),
-> **módulo `Domain/Plan`; ningún otro módulo de dominio depende de él** (D80).
+> **módulo `Domain/Plan`; ningún otro módulo de dominio depende de él** (D80),
+> **clientes PayFlow/Mailer supuestos hasta tener los docs** (D81), **`transaction` se conserva al cancelar** (D82),
+> **dependencia faltante → excepción al usarla** (D83), **toda cancelación y todo pago avisan** (D84–D85),
+> **outbox alimentado por suscriptor de Domain Events** (D86), **errores de pago como excepciones tipadas** (D87),
+> **idempotencia: estado + `bookingId` como clave** (D88), **clientes externos en `external/`, fuera de `App\`** (D89),
+> **clave de idempotencia por intento de pago** (D90), **resultado incierto → `payment_unavailable` + reserva por verificar** (D91).
 
 - `App\Api` (en `src/Api.php`) es la **fachada** que usan los tests: recibe y devuelve
   arrays/escalares. **Sin lógica de negocio**: solo traduce y delega a casos de uso.
