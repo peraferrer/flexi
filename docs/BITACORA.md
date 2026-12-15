@@ -1231,3 +1231,27 @@ deprecado (Rector avisa que sus reglas pasaron a `codeQuality`/`codingStyle`).
   debilita a todos sus usuarios: `@template` lo resolvió sin tocar firmas. (3) Dos reviews
   independientes (código y seguridad) se solaparon en 2 hallazgos y cada uno encontró algo
   que el otro no.
+
+### 2026-12-15 · Configuración de Rector
+
+**Qué se hizo** — Se reemplazó el set deprecado `withPreparedSets(earlyReturn: true)` por
+`codingStyle: true`, que incluye sus reglas (aprobado por el usuario). El aviso de
+deprecación desapareció.
+
+**Detalles D68**
+- `codingStyle` trae 3 reglas con cambios: comillas simplificadas en nombres de tests,
+  salto de línea antes de asignaciones con `new`, y renombrar variables de `catch` según
+  el tipo. Se aplicaron las 2 primeras (cosméticas, 10 archivos de tests) y se **saltea**
+  `CatchExceptionNameMatchingTypeRector`: `$rejected`/`$unknown` dicen más que
+  `$paymentRejected`/`$paymentUnavailable`.
+- `SeparateMultiUseImportsRector` partía el `use HasFactory, Notifiable` del modelo `User`
+  del skeleton y perdía su `@use HasFactory<UserFactory>` (PHPStan falló con
+  `missingType.generics`). Se restauró el archivo y la regla se saltea solo ahí; el modelo
+  se va con la limpieza D71.
+
+**Lección** — Un dry-run con una copia de la configuración en otra carpeta "pasó" porque
+las rutas no apuntaban al código (0 archivos procesados): un resultado vacío también hay
+que verificarlo.
+
+**Tests** — `composer check`: Pint ✅ · PHPStan max ✅ · Rector ✅ · Pest 431/431 ✅
+(744 assertions) · coverage **100 %**.

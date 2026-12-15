@@ -32,6 +32,7 @@ it('shows the fee only once the booking is cancelled (D73)', function (): void {
     $bookings = new InMemoryBookingRepository;
     $booking = bookingFor('b1', 'A');
     $booking->cancel(BookingDateTime::parse('2026-03-02 08:00'), Money::fromString('20.00'));
+
     $bookings->save($booking);
 
     $view = (new GetBooking($bookings))->handle('b1');

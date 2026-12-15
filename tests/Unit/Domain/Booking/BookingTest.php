@@ -197,7 +197,7 @@ describe('payment (step 3)', function (): void {
         $booking->markPaid(TransactionId::fromString('txn_1'));
     })->throws(InvalidBookingState::class);
 
-    it('rejects paying twice: idempotency is the use case\'s job', function (): void {
+    it("rejects paying twice: idempotency is the use case's job", function (): void {
         $booking = confirmedBooking();
         $booking->markPaid(TransactionId::fromString('txn_1'));
         $booking->markPaid(TransactionId::fromString('txn_2'));

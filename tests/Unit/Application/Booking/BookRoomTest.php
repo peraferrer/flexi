@@ -86,7 +86,7 @@ it('confirms the booking, stores it and returns the list price', function (): vo
         ->and($booking?->price()->toString())->toBe('40.00');
 });
 
-it('prices with the strategy of the customer\'s plan and keeps the included hours it consumed', function (): void {
+it("prices with the strategy of the customer's plan and keeps the included hours it consumed", function (): void {
     $this->customers->save(Customer::register(CustomerId::fromString('c2'), PlanCode::fromString('flat')));
 
     $price = $this->bookRoom->handle(bookCommand(['customerId' => 'c2']));

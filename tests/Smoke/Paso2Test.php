@@ -49,7 +49,7 @@ describe('pricing by plan', function (): void {
 });
 
 describe('cancel() fees by plan (booking 2026-03-10 09:00-11:00)', function (): void {
-    it('charges the fee of the customer\'s plan depending on the notice', function (string $customer, string $room, string $at, string $fee): void {
+    it("charges the fee of the customer's plan depending on the notice", function (string $customer, string $room, string $at, string $fee): void {
         $this->api->addRoom('P', 4, '22.20');
         $this->api->book('b1', $room, $customer, '2026-03-10 09:00', '2026-03-10 11:00', 2);
 

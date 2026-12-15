@@ -114,8 +114,8 @@ describe('error order when several apply', function (): void {
     });
 });
 
-describe('fee from the customer\'s plan', function (): void {
-    it('asks the customer\'s plan for the fee and returns it', function (): void {
+describe("fee from the customer's plan", function (): void {
+    it("asks the customer's plan for the fee and returns it", function (): void {
         $this->bookings->save(bookingOf('b2', 'f1', '40.00'));
 
         expect($this->cancel->handle(cancelCommand('b2'))->toString())->toBe('7.77');

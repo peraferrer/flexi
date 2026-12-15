@@ -38,7 +38,7 @@ arch('business rule violations extend the domain base exception')
     ->toExtend(App\Domain\Shared\Exception\DomainRuleViolation::class)
     ->ignoring('App\\Domain\\Shared\\Exception');
 
-arch('each module owns its error codes: modules do not use other modules\' error enums')
+arch("each module owns its error codes: modules do not use other modules' error enums")
     ->expect('App\Domain\Booking')
     ->not->toUse([App\Domain\Customer\CustomerError::class, App\Domain\Room\RoomError::class])
     ->and('App\Domain\Customer')

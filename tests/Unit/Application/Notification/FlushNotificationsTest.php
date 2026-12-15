@@ -51,6 +51,7 @@ it('keeps a failed notification pending and goes on with the rest', function ():
     $this->outbox->add(paidNotice('b1'));
     $this->outbox->add(paidNotice('b2'));
     $this->outbox->add(paidNotice('b3'));
+
     $this->notifier->failFor('b2');
 
     expect($this->flush->handle())->toBe(2)
@@ -73,6 +74,7 @@ it('retries a failed notification first on the next flush, keeping its place', f
 it('delivers none and keeps all pending when the mailer is down', function (): void {
     $this->outbox->add(paidNotice('b1'));
     $this->outbox->add(paidNotice('b2'));
+
     $this->notifier->failFor('b1', 'b2');
 
     expect($this->flush->handle())->toBe(0)

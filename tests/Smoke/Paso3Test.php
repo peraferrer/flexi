@@ -141,6 +141,7 @@ describe('notifications', function (): void {
         $this->api->book('b2', 'A', 'basic1', '2026-03-12 09:00', '2026-03-12 10:00', 2);
         $this->api->pay('b1');
         $this->api->pay('b2');
+
         $this->mailer->failFor('b1');
 
         expect($this->api->flushNotifications())->toBe(1)

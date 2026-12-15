@@ -39,6 +39,7 @@ it('ignores cancelled bookings: cancelling frees the slot', function (): void {
     $bookings = new InMemoryBookingRepository;
     $cancelled = bookingFor('b1', 'A');
     $cancelled->cancel(BookingDateTime::parse('2026-03-01 09:00'), Money::zero());
+
     $bookings->save($cancelled);
 
     expect((new SlotIsAvailable($bookings))->isSatisfiedBy(

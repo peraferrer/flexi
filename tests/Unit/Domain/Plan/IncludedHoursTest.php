@@ -116,7 +116,7 @@ it('ignores the same month of another year', function (): void {
     expect(quoteFor($this, '2026-03-10 09:00', '2026-03-10 10:00')->includedHalfHours)->toBe(2);
 });
 
-it('does not count other customers\' usage', function (): void {
+it("does not count other customers' usage", function (): void {
     consumed($this->bookings, 'x1', 20, customer: 'e2');
 
     expect(quoteFor($this, '2026-03-10 09:00', '2026-03-10 10:00')->includedHalfHours)->toBe(2);
