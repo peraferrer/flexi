@@ -1330,3 +1330,33 @@ la matriz (regla → smoke → unit).
 
 **Tests** — `composer check`: Pint ✅ · PHPStan max ✅ · Rector ✅ · Pest 454/454 ✅
 (767 assertions) · coverage **100 %**.
+
+### 2026-12-15 · `docs/AGENTS-WORKFLOW.md`
+
+**Qué se hizo** — Entregable "cómo trabajamos con agentes", con la estructura acordada con
+el usuario: configuración previa (`CLAUDE.md`, permisos, memoria, skills), ciclo por
+paso, quién decide qué (D68), controles humanos e incidentes, herramientas de Claude Code,
+calidad como red de seguridad, qué funcionó y qué no, números y cómo seguir (incluido el
+reemplazo de los clientes supuestos). Remite a esta bitácora para el detalle.
+
+---
+
+## Resumen final del reto
+
+| Métrica | Valor |
+|---|---|
+| Pasos | 3 (reservas → planes y cancelación → pago y avisos), 2026-12-14 a 2026-12-15 |
+| Commits | 32, con OK explícito del usuario (salvo el primero, origen de D23/D24) |
+| Decisiones | D1–D93: patrones, arquitectura, reglas y contratos decididos por el usuario; detalles D68 informados |
+| Tests | 454 (767 assertions): unit, smoke por paso contra `App\Api`, arch tests y `/up` |
+| Calidad | coverage 100 %, PHPStan max sin ignores ni baseline, Pint, Rector |
+| Reviews | `/code-review` + `review-checklist` por paso; revisión de seguridad en el paso 3 |
+| Entregables | [README](../README.md), [`DECISIONES.md`](DECISIONES.md), [`SPEC-COVERAGE.md`](SPEC-COVERAGE.md), [`AGENTS-WORKFLOW.md`](AGENTS-WORKFLOW.md), esta bitácora |
+
+**Pendientes conocidos**
+- Reemplazar los clientes **supuestos** de PayFlow y Mailer cuando lleguen
+  `docs/payflow.md` y `docs/mailer.md` (D81): `external/`, 2 adapters y 2 fakes. Hasta
+  entonces, `Api::create()` con los clientes reales lanza `InvalidArgumentException`.
+- Límites documentados: la clave de idempotencia parte del `bookingId`, único solo dentro
+  de una instancia en memoria (D90); los avisos se entregan "al menos una vez"; la
+  conciliación de pagos por verificar y los reembolsos quedan fuera del alcance (D91).
