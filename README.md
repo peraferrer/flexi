@@ -14,7 +14,7 @@ memoria. **Stack:** Laravel 13 · PHP 8.3 · Pest 4.
 Requisitos: PHP 8.3 y Composer (coverage con `pcov` o Xdebug).
 
 ```bash
-composer install
+composer setup                               # composer install + .env desde .env.example + APP_KEY
 composer check                               # todo: Pint + PHPStan max + Rector + 459 tests con coverage ≥ 90 % (hoy 100 %)
 vendor/bin/pest tests/Smoke                  # aceptación del spec: los 3 pasos contra App\Api
 vendor/bin/pest tests/Smoke --filter=Paso2   # un paso
@@ -25,6 +25,7 @@ vendor/bin/pest tests/paso-1.php             # tests propios del evaluador: copi
 - Los smoke tests (`tests/Smoke/PasoNTest.php`) reproducen los ejemplos del Notion y usan
   `App\Api` igual que los tests del evaluador, sin arrancar Laravel.
 - Los archivos `paso-N.php` hay que pasarlos por ruta: la suite completa toma `*Test.php`.
+- Sin `.env` (solo `composer install`) los tests pasan, pero el de `/up` muestra un warning.
 
 ### Paso 3: clientes de PayFlow y Mailer supuestos
 

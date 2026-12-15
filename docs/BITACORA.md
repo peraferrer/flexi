@@ -1392,3 +1392,13 @@ las reservas sin pago incierto no tienen la clave.
 
 **Tests** — `composer check`: Pint ✅ · PHPStan max ✅ · Rector ✅ · Pest 459/459 ✅
 (786 assertions) · coverage **100 %**.
+
+### 2026-12-15 · Validación desde un clon limpio
+
+**Qué se hizo** — Se clonó el repo en una carpeta temporal, sin `.env`, y se siguieron los
+pasos del README como un evaluador.
+- Solo con `composer install`: 458 tests pasan y 1 warning (el test de `/up` no encuentra
+  `.env`; exit 0).
+- Con `composer setup` (install + `.env` desde `.env.example` + `APP_KEY`), `composer check`
+  pasa con 459/459 y coverage 100 %, sin warnings. Smoke: Paso1 46, Paso2 21, Paso3 26.
+- README: "Cómo validarlo" pasa de `composer install` a `composer setup` y aclara el warning.
