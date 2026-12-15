@@ -1,6 +1,6 @@
 # Cobertura del spec
 
-Cada regla del Notion "Assist 365" y el test que la verifica. Los **smoke tests**
+Cada regla del enunciado (Notion) y el test que la verifica. Los **smoke tests**
 (`tests/Smoke/PasoNTest.php`) usan `App\Api` igual que los tests del evaluador, sin
 arrancar Laravel. Los **unit tests** cubren los mismos casos regla por regla, con más bordes.
 

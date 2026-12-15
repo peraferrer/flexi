@@ -1,7 +1,7 @@
 # Plan · Paso 2 — Planes y cancelación
 
 ## Contexto
-Segundo paso del reto Flexi (Assist 365). El precio y la cancelación pasan a depender del
+Segundo paso del reto Flexi. El precio y la cancelación pasan a depender del
 plan del cliente, y "el negocio quiere sumar planes nuevos sin tocar los que ya existen".
 Se construye sobre el paso 1 (commit `182025b`, 211 tests, coverage 100 %) aplicando las
 decisiones D72–D79 y la nueva M1 (D80): **módulo `Domain/Plan`** para evitar la dependencia

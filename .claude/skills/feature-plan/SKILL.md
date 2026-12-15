@@ -7,7 +7,7 @@ description: Plantilla para planificar un paso/feature del reto Flexi antes de c
 
 Nunca implementar sin plan aprobado. Flujo:
 
-1. **Releer el spec** del paso (Notion "Assist 365"). Listar reglas como bullets numerados,
+1. **Releer el spec** del paso (enunciado en Notion). Listar reglas como bullets numerados,
    respetando el ORDEN en que el spec dice que se evalúan.
 2. **Ambigüedades**: listar dudas concretas y preguntarlas (AskUserQuestion). No asumir.
 3. **Diseño**: escribir el plan con esta estructura:

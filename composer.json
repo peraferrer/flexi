@@ -2,7 +2,7 @@
     "$schema": "https://getcomposer.org/schema.json",
     "name": "flexi/booking",
     "type": "project",
-    "description": "Flexi: in-memory meeting room booking core (Assist 365 technical challenge).",
+    "description": "Flexi: in-memory meeting room booking core (technical challenge).",
     "keywords": [
         "laravel",
         "booking",

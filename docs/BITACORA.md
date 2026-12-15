@@ -1,4 +1,4 @@
-# Bitácora de construcción — Flexi (prueba técnica Assist 365)
+# Bitácora de construcción — Flexi (prueba técnica)
 
 Registro cronológico de pasos, decisiones técnicas, patrones, skills y forma de trabajo
 con Claude Code. Se actualiza a medida que avanzamos; al final se usa para el resumen
@@ -16,7 +16,7 @@ y el `docs/AGENTS-WORKFLOW.md` entregable.
 ## Contexto del reto
 
 - Stack pedida: Laravel 13 · PHP 8.3.
-- Fuente: Notion "Assist 365" (3 pasos: reservas → planes/cancelación → pago/notificaciones).
+- Fuente: enunciado en Notion (3 pasos: reservas → planes/cancelación → pago/notificaciones).
 - Entregables: README con decisiones técnicas y patrones; `.md` de cómo trabajamos con agentes.
 - `App\Api` es la fachada usada por los tests; la lógica vive en dominio/aplicación/infra
   bajo `src/`. Todo en memoria, sin base de datos.
@@ -1305,7 +1305,7 @@ arranca (Laravel 13.46.0).
 
 ### 2026-12-15 · Validación por el evaluador: smoke, cobertura del spec y README
 
-**Pregunta del usuario** — "Si soy el evaluador de Assist 365, ¿cómo valido que funcione según el
+**Pregunta del usuario** — "Si soy el evaluador, ¿cómo valido que funcione según el
 Notion?". Diagnóstico: cada regla tenía tests, pero no había una vía rápida para el
 evaluador: el README mezclaba el uso con 93 decisiones, no había una matriz regla → test,
 dos reglas estaban cubiertas solo con unit tests y no se sabía cómo correría el evaluador
@@ -1409,9 +1409,23 @@ pasos del README como un evaluador.
 
 | # | Decisión | Elegida | Alternativas descartadas | Motivo |
 |---|---|---|---|---|
-| D95 | Cómo llevar el enunciado al repo | **Resumen con palabras propias**, que remite al Notion como texto oficial y aclara que no es copia | Copia textual (con permiso del evaluador o con el repo privado); resumen ahora y copia después | El repo es público y el enunciado es material de Assist 365: copiarlo lo publica entero, incluso para futuros candidatos. El usuario pidió dejar la decisión explícita: figura en el propio documento, en `DECISIONES.md` y en `CLAUDE.md` |
+| D95 | Cómo llevar el enunciado al repo | **Resumen con palabras propias**, que remite al Notion como texto oficial y aclara que no es copia | Copia textual (con permiso del evaluador o con el repo privado); resumen ahora y copia después | El repo es público y el enunciado es material de la empresa evaluadora: copiarlo lo publica entero, incluso para futuros candidatos. El usuario pidió dejar la decisión explícita: figura en el propio documento, en `DECISIONES.md` y en `CLAUDE.md` |
 
 **Qué se hizo** — Se leyó el Notion con el MCP y se reescribió: marco, API, errores en el
 orden del spec, ejemplos, tabla de planes y reglas de pago y avisos. Señala que
 `docs/payflow.md` y `docs/mailer.md` no se recibieron (D81). Enlazado desde el README y
 `SPEC-COVERAGE.md`. Sin cambios de código.
+
+### 2026-12-15 · Sin nombres de la empresa evaluadora en el repo público
+
+**Pedido del usuario** — Quitar del repo toda mención a la empresa evaluadora, porque el
+repo es público.
+
+**Qué se hizo** — 10 archivos: README, `CLAUDE.md`, `composer.json` (description), esta
+bitácora, `REQUERIMIENTOS.md`, `SPEC-COVERAGE.md`, los 3 planes y la skill
+`feature-plan`. Se reemplazó por "prueba técnica", "el evaluador", "la empresa
+evaluadora" o "el enunciado (Notion)". `git grep` no encuentra menciones.
+
+**Límite** — Las versiones anteriores siguen en el historial de git (19 líneas). Borrarlas
+exige reescribir la historia y hacer `push --force`, que `CLAUDE.md` prohíbe: queda a
+decisión del usuario, o se resuelve al pasar el repo a privado.

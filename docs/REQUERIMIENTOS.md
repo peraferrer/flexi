@@ -1,7 +1,7 @@
 # Requerimientos
 
 Resumen de lo que pide el reto, **escrito con nuestras palabras** a partir del enunciado
-de Assist 365 en Notion.
+en Notion.
 
 > **El texto oficial es el Notion.** Este documento no es una copia: el repo es
 > público y el enunciado es material del evaluador, así que no se reproduce textual

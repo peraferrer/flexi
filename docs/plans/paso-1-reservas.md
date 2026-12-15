@@ -1,7 +1,7 @@
 # Plan · Paso 1 — Reservas
 
 ## Contexto
-Primer paso del reto Flexi (Assist 365): núcleo de reservas de salas por hora, en memoria,
+Primer paso del reto Flexi: núcleo de reservas de salas por hora, en memoria,
 expuesto vía la fachada `App\Api`. Los pasos 2 (planes/cancelación) y 3 (pago/avisos) se
 construyen encima, así que el diseño aplica las decisiones D25–D40 (`docs/BITACORA.md`):
 Hexagonal, un caso de uso por clase, Composition Root manual, VOs para todo, `Money` en

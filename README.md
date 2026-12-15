@@ -1,6 +1,6 @@
 # Flexi — Sistema de reservas de salas
 
-Prueba técnica Assist 365: núcleo de reservas de salas por hora para un coworking, en
+Prueba técnica: núcleo de reservas de salas por hora para un coworking, en
 memoria. **Stack:** Laravel 13 · PHP 8.3 · Pest 4.
 
 | Paso del reto | Estado |

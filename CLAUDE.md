@@ -1,7 +1,7 @@
-# CLAUDE.md — Flexi (prueba técnica Assist 365)
+# CLAUDE.md — Flexi (prueba técnica)
 
 Sistema de reservas de salas por hora para un coworking. Laravel 13 · PHP 8.3 · Pest 4.
-Todo en memoria (sin base de datos). Spec completa: Notion "Assist 365" (pasos 1–3).
+Todo en memoria (sin base de datos). Spec completa: enunciado en Notion (pasos 1–3).
 Respondé en español; código, identificadores y commits en inglés.
 
 ## Entorno

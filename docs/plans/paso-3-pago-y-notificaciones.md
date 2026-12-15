@@ -1,7 +1,7 @@
 # Plan · Paso 3 — Pago y notificaciones
 
 ## Contexto
-Último paso del reto Flexi (Assist 365). Las reservas se pagan con **PayFlow** y el cliente
+Último paso del reto Flexi. Las reservas se pagan con **PayFlow** y el cliente
 recibe avisos por **Mailer**; los clientes PHP "ya existen y no se modifican", pero
 `docs/payflow.md` y `docs/mailer.md` no llegaron. Se avanza con **clientes supuestos**
 (D81) en `external/` (D89), aislados detrás de puertos, para reemplazarlos cuando lleguen
