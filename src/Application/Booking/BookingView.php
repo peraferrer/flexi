@@ -20,6 +20,8 @@ final readonly class BookingView
         public string $status,
         public string $price,
         public ?string $fee = null,
+        public bool $paid = false,
+        public ?string $transaction = null,
     ) {}
 
     public static function fromBooking(Booking $booking): self
@@ -33,6 +35,8 @@ final readonly class BookingView
             $booking->status()->value,
             $booking->price()->toString(),
             $booking->fee()?->toString(),
+            $booking->hasBeenPaid(),
+            $booking->transaction()?->toString(),
         );
     }
 }

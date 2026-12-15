@@ -12,13 +12,11 @@ use App\Domain\Booking\Exception\AlreadyCancelled;
 use App\Domain\Booking\Exception\BookingNotFound;
 use App\Domain\Booking\Exception\InvalidTime;
 use App\Domain\Booking\Exception\TooLateToCancel;
-use App\Domain\Booking\TimeSlot;
 use App\Domain\Customer\Customer;
 use App\Domain\Customer\CustomerId;
 use App\Domain\Customer\PlanCode;
 use App\Domain\Plan\Cancellation\CancellationPolicy;
 use App\Domain\Plan\Cancellation\NoticeBasedFee;
-use App\Domain\Room\RoomId;
 use App\Domain\Shared\Exception\DomainRuleViolation;
 use App\Domain\Shared\Money;
 use App\Infrastructure\Event\InMemoryDomainEventPublisher;
@@ -59,18 +57,6 @@ beforeEach(function (): void {
 
     $this->bookings->save(bookingFor('b1', 'A')); // c1 (basic), 40.00
 });
-
-function bookingOf(string $id, string $customer, string $price): Booking
-{
-    return Booking::confirm(
-        BookingId::fromString($id),
-        RoomId::fromString('A'),
-        CustomerId::fromString($customer),
-        TimeSlot::fromStrings('2026-03-02 09:00', '2026-03-02 11:00'),
-        2,
-        Money::fromString($price),
-    );
-}
 
 function cancelCommand(string $bookingId = 'b1', string $at = '2026-03-01 09:00'): CancelBookingCommand
 {

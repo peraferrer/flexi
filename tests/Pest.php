@@ -46,6 +46,18 @@ function bookingFor(string $id, string $room, string $start = '2026-03-02 09:00'
     );
 }
 
+function bookingOf(string $id, string $customer, string $price): Booking
+{
+    return Booking::confirm(
+        BookingId::fromString($id),
+        RoomId::fromString('A'),
+        CustomerId::fromString($customer),
+        TimeSlot::fromStrings('2026-03-02 09:00', '2026-03-02 11:00'),
+        2,
+        Money::fromString($price),
+    );
+}
+
 function plan(string $code, ?PricingPolicy $pricing = null, ?CancellationPolicy $cancellation = null): Plan
 {
     return new Plan(PlanCode::fromString($code), $pricing ?? new ListPrice, $cancellation ?? new NoFee);

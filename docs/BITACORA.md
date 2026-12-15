@@ -1068,3 +1068,32 @@ del paso 2) y clases/métodos faltantes → verde.
 
 **Tests** — `composer check`: Pint ✅ · PHPStan max ✅ · Rector ✅ · Pest 356/356 ✅
 (568 assertions) · coverage **100 %**.
+
+### 2026-12-15 · Paso 3 · 3/7 — `PaymentGateway` y `PayBooking`
+
+**Qué se hizo**
+- Puerto `Application/Port/PaymentGateway::charge(BookingId $reference, Money): TransactionId`
+  (`@throws PaymentRejected|PaymentUnavailable`, D87); la referencia es la clave de
+  idempotencia (D88).
+- `PayBooking` + `PayBookingCommand`, en orden: `booking_not_found` → ya pagada (devuelve
+  su transacción, sin cobrar ni publicar, D88) → `invalid_state` → precio `0.00` sin llamar
+  al gateway (D85) → cobro → `markPaid` → save → publish. El cobro va **antes** de mutar
+  la reserva: un rechazo o timeout la deja `confirmed` y reintentable.
+- `BookingView`: `paid` y `transaction` (se conservan tras cancelar, D82).
+
+**Detalles D68**
+- `tests/Support/ScriptedPaymentGateway`: doble del puerto que aprueba con `txn_<n>`,
+  falla con la excepción que se le guionice y registra cada cobro (referencia y monto).
+- `bookingOf()` se movió de `CancelBookingTest` a `tests/Pest.php` para reutilizarlo
+  (Pint quitó los imports que quedaron sin uso).
+- `findBooking()` queda repetido en `CancelBooking` y `PayBooking` (3 líneas): extraerlo
+  agregaría una pieza sin requisito; se revisa en el code review del cierre.
+
+**TDD** — rojo: clases `PayBooking`/`PayBookingCommand` y propiedades de `BookingView`
+inexistentes → verde. Casos: not found (desconocido/vacío), cobro con referencia y monto,
+evento, idempotencia (un solo cobro y un solo evento), `0.00`, `invalid_state` sin cobrar
+(confirmada→cancelada y pagada→cancelada), rechazo y timeout dejan `confirmed` y el
+reintento usa la misma referencia.
+
+**Tests** — `composer check`: Pint ✅ · PHPStan max ✅ · Rector ✅ · Pest 368/368 ✅
+(607 assertions) · coverage **100 %**.
