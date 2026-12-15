@@ -1160,3 +1160,29 @@ en el cierre del paso, sin tocarlo ahora.
 
 **Tests** — `composer check`: Pint ✅ · PHPStan max ✅ · Rector ✅ · Pest 394/394 ✅
 (646 assertions) · coverage **100 %**.
+
+### 2026-12-15 · Paso 3 · 6/7 — `Api::pay`, `Api::flushNotifications` y smoke
+
+**Qué se hizo**
+- `Api::pay()` vía `respond()` → `['ok' => true, 'status' => 'paid', 'transaction' => …]`
+  (`null` si no se cobró); `Api::flushNotifications()` delega; `booking()` agrega
+  `transaction` una vez pagada, también después de cancelar (D82), antes de `fee`.
+- `ApiFactory`: `KNOWN_DEPENDENCIES = ['payments', 'mailer']`; adapta `PayFlowClient` y
+  `Mailer` (otro tipo → `InvalidArgumentException`); sin la dependencia usa `Missing*`
+  (D83); un único publisher con el suscriptor de avisos y el outbox en memoria.
+- `tests/Smoke/Paso3Test.php` (25 tests): ejemplos del spec de pago (aprobado, idempotente,
+  `0.00`, cada error, rechazo/timeout reintentables, timeout tras cobro sin cobro doble),
+  reservas pagadas (cancelar con reglas del paso 2, ocupan horario), avisos (Mailer caído,
+  orden, fallo parcial y reintento, sin reenvío, `0.00` y cancelación sin pago, pagos
+  fallidos/repetidos no avisan) y `create()` (sin deps, deps faltantes, tipos inválidos).
+
+**PHPStan** — ampliar `respond()` a `string|null` debilitaba el tipo de `addCustomer`,
+`book` y `cancel` (3 errores). En vez de ampliar sus firmas, `respond()` pasó a ser
+genérico: `@template TValue of string|null`, `callable(): array<string, TValue>` →
+`array<string, bool|string|TValue>`. Cada método conserva su tipo exacto.
+
+**TDD** — rojo: `Unknown dependencies: payments, mailer.` → verde. `Paso1Test` y
+`Paso2Test` sin cambios y en verde.
+
+**Tests** — `composer check`: Pint ✅ · PHPStan max ✅ · Rector ✅ · Pest 417/417 ✅
+(712 assertions) · coverage **100 %**.

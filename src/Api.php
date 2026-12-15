@@ -10,8 +10,11 @@ use App\Application\Booking\BookRoomCommand;
 use App\Application\Booking\CancelBooking;
 use App\Application\Booking\CancelBookingCommand;
 use App\Application\Booking\GetBooking;
+use App\Application\Booking\PayBooking;
+use App\Application\Booking\PayBookingCommand;
 use App\Application\Customer\RegisterCustomer;
 use App\Application\Customer\RegisterCustomerCommand;
+use App\Application\Notification\FlushNotifications;
 use App\Application\Room\RegisterRoom;
 use App\Application\Room\RegisterRoomCommand;
 use App\Domain\Shared\Exception\DomainRuleViolation;
@@ -31,6 +34,8 @@ final readonly class Api
         private BookRoom $bookRoom,
         private GetBooking $getBooking,
         private CancelBooking $cancelBooking,
+        private PayBooking $payBooking,
+        private FlushNotifications $flushNotifications,
     ) {}
 
     /**
@@ -92,9 +97,32 @@ final readonly class Api
     }
 
     /**
-     * 'fee' appears only for cancelled bookings (D73).
+     * Paying a paid booking answers the same without charging again (D88); 'transaction'
+     * is null when nothing was charged (price 0.00).
      *
-     * @return array{room: string, customer: string, start: string, end: string, people: int, status: string, price: string, fee?: string}|null
+     * @return array<string, bool|string|null> ['ok' => true, 'status' => 'paid', 'transaction' => 'txn_…'] or ['ok' => false, 'error' => code]
+     */
+    public function pay(string $bookingId): array
+    {
+        return $this->respond(fn (): array => [
+            'status' => 'paid',
+            'transaction' => $this->payBooking->handle(new PayBookingCommand($bookingId))?->toString(),
+        ]);
+    }
+
+    /**
+     * Sends pending notices in order and returns how many were delivered.
+     */
+    public function flushNotifications(): int
+    {
+        return $this->flushNotifications->handle();
+    }
+
+    /**
+     * 'transaction' appears once paid, also after cancelling (D82); 'fee' only for
+     * cancelled bookings (D73).
+     *
+     * @return array{room: string, customer: string, start: string, end: string, people: int, status: string, price: string, transaction?: string|null, fee?: string}|null
      */
     public function booking(string $bookingId): ?array
     {
@@ -114,6 +142,10 @@ final readonly class Api
             'price' => $view->price,
         ];
 
+        if ($view->paid) {
+            $booking['transaction'] = $view->transaction;
+        }
+
         if ($view->fee !== null) {
             $booking['fee'] = $view->fee;
         }
@@ -124,8 +156,10 @@ final readonly class Api
     /**
      * Single place that maps business rule violations to the spec's error format (D66).
      *
-     * @param  callable(): array<string, string>  $action
-     * @return array<string, bool|string>
+     * @template TValue of string|null
+     *
+     * @param  callable(): array<string, TValue>  $action
+     * @return array<string, bool|string|TValue>
      */
     private function respond(callable $action): array
     {
