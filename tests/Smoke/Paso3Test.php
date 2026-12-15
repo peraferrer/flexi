@@ -84,6 +84,24 @@ describe('pay()', function (): void {
             ->and($this->api->booking('b1'))->toMatchArray(['status' => 'confirmed']);
     });
 
+    it('shows a payment to verify after an uncertain outcome, even if the booking is then cancelled (D91, D94)', function (): void {
+        $this->payments->timeoutAfterChargingNext();
+
+        expect($this->api->pay('b1'))->toBe(['ok' => false, 'error' => 'payment_unavailable'])
+            ->and($this->api->booking('b1'))->toMatchArray(['status' => 'confirmed', 'payment' => 'to_verify'])
+            ->and($this->api->cancel('b1', '2026-03-01 09:00'))->toBe(['ok' => true, 'fee' => '0.00'])
+            ->and($this->api->booking('b1'))->toMatchArray(['status' => 'cancelled', 'fee' => '0.00', 'payment' => 'to_verify']);
+    });
+
+    it('clears the payment to verify once a retry settles it', function (): void {
+        $this->payments->timeoutNext();
+        $this->api->pay('b1');
+        $this->api->pay('b1');
+
+        expect($this->api->booking('b1'))->toMatchArray(['status' => 'paid'])
+            ->and($this->api->booking('b1'))->not->toHaveKey('payment');
+    });
+
     it('does not charge twice when a timeout hid a successful charge (D88)', function (): void {
         $this->payments->timeoutAfterChargingNext();
 
@@ -110,7 +128,8 @@ describe('paid bookings', function (): void {
     });
 
     it('do not change how unpaid bookings look', function (): void {
-        expect($this->api->booking('b1'))->not->toHaveKey('transaction');
+        expect($this->api->booking('b1'))->not->toHaveKey('transaction')
+            ->and($this->api->booking('b1'))->not->toHaveKey('payment');
     });
 });
 

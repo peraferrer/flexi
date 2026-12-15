@@ -1305,7 +1305,7 @@ arranca (Laravel 13.46.0).
 
 ### 2026-12-15 · Validación por el evaluador: smoke, cobertura del spec y README
 
-**Pregunta del usuario** — "Si soy Gian de Assist 365, ¿cómo valido que funcione según el
+**Pregunta del usuario** — "Si soy el evaluador de Assist 365, ¿cómo valido que funcione según el
 Notion?". Diagnóstico: cada regla tenía tests, pero no había una vía rápida para el
 evaluador: el README mezclaba el uso con 93 decisiones, no había una matriz regla → test,
 dos reglas estaban cubiertas solo con unit tests y no se sabía cómo correría el evaluador
@@ -1347,9 +1347,9 @@ reemplazo de los clientes supuestos). Remite a esta bitácora para el detalle.
 | Métrica | Valor |
 |---|---|
 | Pasos | 3 (reservas → planes y cancelación → pago y avisos), 2026-12-14 a 2026-12-15 |
-| Commits | 32, con OK explícito del usuario (salvo el primero, origen de D23/D24) |
-| Decisiones | D1–D93: patrones, arquitectura, reglas y contratos decididos por el usuario; detalles D68 informados |
-| Tests | 454 (767 assertions): unit, smoke por paso contra `App\Api`, arch tests y `/up` |
+| Commits | 34, con OK explícito del usuario (salvo el primero, origen de D23/D24) |
+| Decisiones | D1–D94: patrones, arquitectura, reglas y contratos decididos por el usuario; detalles D68 informados |
+| Tests | 459 (786 assertions): unit, smoke por paso contra `App\Api`, arch tests y `/up` |
 | Calidad | coverage 100 %, PHPStan max sin ignores ni baseline, Pint, Rector |
 | Reviews | `/code-review` + `review-checklist` por paso; revisión de seguridad en el paso 3 |
 | Entregables | [README](../README.md), [`DECISIONES.md`](DECISIONES.md), [`SPEC-COVERAGE.md`](SPEC-COVERAGE.md), [`AGENTS-WORKFLOW.md`](AGENTS-WORKFLOW.md), esta bitácora |
@@ -1361,3 +1361,34 @@ reemplazo de los clientes supuestos). Remite a esta bitácora para el detalle.
 - Límites documentados: la clave de idempotencia parte del `bookingId`, único solo dentro
   de una instancia en memoria (D90); los avisos se entregan "al menos una vez"; la
   conciliación de pagos por verificar y los reembolsos quedan fuera del alcance (D91).
+
+### 2026-12-15 · Auditoría de seguridad del repo público
+
+**Contexto** — El evaluador pidió el repo público. `/security-review` revisa la diferencia
+contra `origin/HEAD`, que después del push está vacía, así que se auditó el **repo
+completo y su historial**.
+
+**Qué se revisó**
+- Agente principal: historial completo (29.482 líneas de `git log -p`) sin secretos (solo
+  claves vacías del skeleton y lecturas `env()`); `.env`, claves, `auth.json`, SQLite y
+  `settings.local.json` nunca se commitearon; sin `APP_KEY` real; sin datos personales en
+  archivos. El email de autor de los commits es visible, como en todo repo público.
+  `rtk` filtraba la salida de `git log`: se repitió con `rtk proxy` para no auditar a ciegas.
+- Subagente independiente (todo `git ls-files`): sin hallazgos altos ni medios; 3 bajos.
+
+| Hallazgo | Sev. | Resolución |
+|---|---|---|
+| La marca "pago por verificar" (D91) no se veía desde afuera: los docs decían que dejaba rastro | baja | **D94** (usuario) |
+| `.env.example` con `APP_DEBUG=true`; `setup` lo copia como `.env` | baja | Comentario: solo desarrollo local, y qué valores usar en producción |
+| La bitácora nombraba a una persona de la empresa evaluadora | baja | Reemplazado por "el evaluador" |
+
+| # | Decisión | Elegida | Alternativas descartadas | Motivo |
+|---|---|---|---|---|
+| D94 | Visibilidad de "pago por verificar" | **`booking()` agrega `'payment' => 'to_verify'` solo cuando la reserva está marcada**, también cancelada; desaparece cuando un reintento resuelve el resultado | Solo corregir los docs | El rastro de un cobro posiblemente hecho tiene que poder consultarse; aditivo como `fee` y `transaction`: la forma del spec no cambia para las demás reservas |
+
+**TDD** — rojo: `BookingView` sin `paymentToVerify` (4 tests) → verde. Smoke: timeout que
+cobró → `to_verify` visible, se cancela y sigue visible; un reintento exitoso lo limpia;
+las reservas sin pago incierto no tienen la clave.
+
+**Tests** — `composer check`: Pint ✅ · PHPStan max ✅ · Rector ✅ · Pest 459/459 ✅
+(786 assertions) · coverage **100 %**.

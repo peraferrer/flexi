@@ -22,6 +22,7 @@ final readonly class BookingView
         public ?string $fee = null,
         public bool $paid = false,
         public ?string $transaction = null,
+        public bool $paymentToVerify = false,
     ) {}
 
     public static function fromBooking(Booking $booking): self
@@ -37,6 +38,7 @@ final readonly class BookingView
             $booking->fee()?->toString(),
             $booking->hasBeenPaid(),
             $booking->transaction()?->toString(),
+            $booking->hasPaymentToVerify(),
         );
     }
 }

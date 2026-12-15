@@ -98,7 +98,8 @@ Pasos chicos: un plan por paso del reto (o sub-paso); no mezclar features en un 
 > **dependencia faltante → excepción al usarla** (D83), **toda cancelación y todo pago avisan** (D84–D85),
 > **outbox alimentado por suscriptor de Domain Events** (D86), **errores de pago como excepciones tipadas** (D87),
 > **idempotencia: estado + `bookingId` como clave** (D88), **clientes externos en `external/`, fuera de `App\`** (D89),
-> **clave de idempotencia por intento de pago** (D90), **resultado incierto → `payment_unavailable` + reserva por verificar** (D91).
+> **clave de idempotencia por intento de pago** (D90), **resultado incierto → `payment_unavailable` + reserva por verificar** (D91),
+> **`booking()` muestra `'payment' => 'to_verify'` en ese caso** (D94).
 
 - `App\Api` (en `src/Api.php`) es la **fachada** que usan los tests: recibe y devuelve
   arrays/escalares. **Sin lógica de negocio**: solo traduce y delega a casos de uso.

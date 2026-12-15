@@ -37,7 +37,7 @@ Lo primero no fue código sino el marco de trabajo del agente (D6–D13):
 1. **Leer el spec** directo del Notion con el MCP, sin copiarlo a mano.
 2. **Conversar antes de codear**: el agente lista ambigüedades (bloque A) y decisiones de
    patrones (bloque B), cada una con opciones, pros y contras, y una recomendación.
-3. **Registrar** cada decisión en la bitácora con alternativas descartadas y motivo (D1–D93).
+3. **Registrar** cada decisión en la bitácora con alternativas descartadas y motivo (D1–D94).
 4. **Plan Mode** con la skill `feature-plan`; aprobado el plan, se copia a [`docs/plans/`](plans/).
 5. **TDD en sub-pasos chicos** (7 u 8 por paso del reto). Cada uno termina en
    `composer check` verde (Pint, PHPStan max, Rector, Pest con coverage) y una propuesta
@@ -125,9 +125,9 @@ central): proponer no es imponer.
 | Métrica | Valor |
 |---|---|
 | Pasos del reto | 3, en 2 días |
-| Commits | 32, todos con OK explícito salvo el primero |
-| Decisiones registradas | 93 (D1–D93) |
-| Tests / assertions | 454 / 767 |
+| Commits | 34, todos con OK explícito salvo el primero |
+| Decisiones registradas | 94 (D1–D94) |
+| Tests / assertions | 459 / 786 |
 | Coverage | 100 % |
 | PHPStan | nivel max, 0 errores, sin ignores ni baseline |
 

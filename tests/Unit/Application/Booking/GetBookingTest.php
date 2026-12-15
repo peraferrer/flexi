@@ -62,3 +62,24 @@ it('shows the transaction once paid, also after cancelling (D82)', function (boo
         ->and($view?->paid)->toBeTrue()
         ->and($view?->transaction)->toBe('txn_1');
 })->with(['paid' => [false], 'paid then cancelled' => [true]]);
+
+it('flags a payment to verify after an uncertain outcome, also once cancelled (D91, D94)', function (bool $cancelled): void {
+    $bookings = new InMemoryBookingRepository;
+    $booking = bookingFor('b1', 'A');
+    $booking->paymentOutcomeUnknown();
+
+    if ($cancelled) {
+        $booking->cancel(BookingDateTime::parse('2026-03-02 08:00'), Money::fromString('20.00'));
+    }
+
+    $bookings->save($booking);
+
+    expect((new GetBooking($bookings))->handle('b1')?->paymentToVerify)->toBeTrue();
+})->with(['confirmed' => [false], 'cancelled' => [true]]);
+
+it('does not flag bookings without an uncertain payment', function (): void {
+    $bookings = new InMemoryBookingRepository;
+    $bookings->save(bookingFor('b1', 'A'));
+
+    expect((new GetBooking($bookings))->handle('b1')?->paymentToVerify)->toBeFalse();
+});

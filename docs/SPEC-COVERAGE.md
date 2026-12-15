@@ -73,5 +73,5 @@ Usa fakes de los clientes **supuestos** de PayFlow y Mailer (`tests/Support/`), 
 Casos que el spec no pide pero el diseño protege, cada uno con su decisión:
 input vacío o corrupto (D62, D69, D75), montos absurdos y overflow (D70), dependencias
 desconocidas o de otro tipo (D64, D83), timeout que ocultó un cobro (D88), clave por
-intento tras un rechazo (D90), resultado incierto (D91), y reglas de arquitectura
+intento tras un rechazo (D90), resultado incierto visible en `booking()` (D91, D94), y reglas de arquitectura
 verificadas en cada build (`tests/ArchTest.php`).

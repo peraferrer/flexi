@@ -1,7 +1,7 @@
 # Decisiones técnicas
 
 Detalle por tema. El resumen está en el [README](../README.md); cada decisión, con
-alternativas descartadas y motivo, está numerada (D1…D93) en la [bitácora](BITACORA.md),
+alternativas descartadas y motivo, está numerada (D1…D94) en la [bitácora](BITACORA.md),
 y la verificación de cada regla del spec, en [`SPEC-COVERAGE.md`](SPEC-COVERAGE.md).
 
 ## Arquitectura
@@ -80,7 +80,8 @@ Los montos aceptan hasta 12 dígitos enteros y las multiplicaciones verifican ov
   parte del supuesto.
 - **Resultado incierto** (D91): timeout o aprobación sin transacción → `payment_unavailable`
   (nunca una excepción fuera de `Api`); la reserva sigue `confirmed` y queda marcada
-  "pago por verificar", también si después se cancela. Conciliación y reembolso quedan
+  "pago por verificar", también si después se cancela; `booking()` lo muestra como
+  `'payment' => 'to_verify'` solo en ese caso (D94). Conciliación y reembolso quedan
   fuera del alcance (el spec excluye reembolsos).
 - **Límite conocido**: la clave parte del `bookingId`, único dentro de una instancia en
   memoria; si se reutilizara entre reinicios con el mismo PayFlow, la clave chocaría. En un

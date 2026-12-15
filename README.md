@@ -15,7 +15,7 @@ Requisitos: PHP 8.3 y Composer (coverage con `pcov` o Xdebug).
 
 ```bash
 composer install
-composer check                               # todo: Pint + PHPStan max + Rector + 454 tests con coverage ≥ 90 % (hoy 100 %)
+composer check                               # todo: Pint + PHPStan max + Rector + 459 tests con coverage ≥ 90 % (hoy 100 %)
 vendor/bin/pest tests/Smoke                  # aceptación del spec: los 3 pasos contra App\Api
 vendor/bin/pest tests/Smoke --filter=Paso2   # un paso
 vendor/bin/pest tests/paso-1.php             # tests propios del evaluador: copiarlos en tests/ y pasar la ruta
@@ -68,11 +68,11 @@ modelaron como **supuestos** en [`external/`](external/README.md) (D81). Consecu
 | `BookingStatus` enum con transiciones, no patrón State | Con 3 estados sin comportamiento propio, State serían clases vacías |
 | Avisos: Domain Events → outbox → `flushNotifications()` | `pay` y `cancel` responden aunque Mailer esté caído |
 | Pago idempotente: clave por intento (`b1#1`, `b1#2`…) | Un timeout reintenta sin cobrar dos veces; un rechazo, con clave nueva |
-| Resultado incierto → `payment_unavailable` + reserva por verificar | Nunca una excepción interna fuera de `Api`; un cobro oculto deja rastro |
+| Resultado incierto → `payment_unavailable` + `booking()` muestra `'payment' => 'to_verify'` | Nunca una excepción interna fuera de `Api`; un cobro oculto deja rastro |
 | Clientes externos en `external/`, fuera de `App\` | Se reemplazan cuando lleguen los docs reales sin tocar el dominio |
 | Repo limpio: sin DB, modelos ni frontend del skeleton | Cada archivo que queda responde a un requisito |
 
-Detalle por tema en [`docs/DECISIONES.md`](docs/DECISIONES.md). Las 93 decisiones, con
+Detalle por tema en [`docs/DECISIONES.md`](docs/DECISIONES.md). Las 94 decisiones, con
 alternativas descartadas y motivo, en la [bitácora](docs/BITACORA.md).
 
 ## Estructura
@@ -94,7 +94,7 @@ docs/                Decisiones, cobertura del spec, bitácora, planes, trabajo 
 |---|---|
 | [`docs/SPEC-COVERAGE.md`](docs/SPEC-COVERAGE.md) | Cada regla del Notion → el test que la verifica |
 | [`docs/DECISIONES.md`](docs/DECISIONES.md) | Decisiones técnicas y patrones, por tema |
-| [`docs/BITACORA.md`](docs/BITACORA.md) | Registro cronológico: decisiones D1–D93, tests y reviews |
+| [`docs/BITACORA.md`](docs/BITACORA.md) | Registro cronológico: decisiones D1–D94, tests y reviews |
 | [`docs/plans/`](docs/plans/) | Planes aprobados de cada paso |
 | [`docs/AGENTS-WORKFLOW.md`](docs/AGENTS-WORKFLOW.md) | Cómo trabajamos con agentes |
 | [`CLAUDE.md`](CLAUDE.md) | Instrucciones y restricciones para el agente |

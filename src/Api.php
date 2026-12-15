@@ -120,9 +120,10 @@ final readonly class Api
 
     /**
      * 'transaction' appears once paid, also after cancelling (D82); 'fee' only for
-     * cancelled bookings (D73).
+     * cancelled bookings (D73); 'payment' => 'to_verify' only after an uncertain payment
+     * outcome, the trace of a charge that may have happened (D91, D94).
      *
-     * @return array{room: string, customer: string, start: string, end: string, people: int, status: string, price: string, transaction?: string|null, fee?: string}|null
+     * @return array{room: string, customer: string, start: string, end: string, people: int, status: string, price: string, transaction?: string|null, fee?: string, payment?: string}|null
      */
     public function booking(string $bookingId): ?array
     {
@@ -148,6 +149,10 @@ final readonly class Api
 
         if ($view->fee !== null) {
             $booking['fee'] = $view->fee;
+        }
+
+        if ($view->paymentToVerify) {
+            $booking['payment'] = 'to_verify';
         }
 
         return $booking;
