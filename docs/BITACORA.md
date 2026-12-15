@@ -1191,7 +1191,8 @@ genérico: `@template TValue of string|null`, `callable(): array<string, TValue>
 
 **Reviews**
 - `/code-review high 2118610..HEAD` (subagente en segundo plano): 4 hallazgos importantes.
-- `/security-review`: el comando no corre sin `origin` (`git diff origin/HEAD...` falla);
+- `/security-review`: el comando falla sin `origin/HEAD`, que no existe hasta el primer
+  push (`git diff origin/HEAD...`; el remoto sí estaba configurado);
   se reemplazó por un subagente con el mismo foco sobre `2118610..HEAD`: 1 medio, 2 bajos.
 - `review-checklist`: sin `env()`/`dd`/`dump`/`float` en `src/` ni `external/`; sin
   mensajes ni trazas expuestos; los 4 `catch` son específicos.

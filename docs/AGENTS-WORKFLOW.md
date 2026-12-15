@@ -114,8 +114,9 @@ central): proponer no es imponer.
   arquitectura se valida contra una violación real.
 - Un dry-run de Rector "sin cambios" no había procesado archivos: un resultado vacío
   también se verifica.
-- `/security-review` no corre sin remoto `origin`: se reemplazó por un subagente con el
-  mismo foco.
+- `/security-review` compara contra `origin/HEAD`, que no existe hasta el primer push: se
+  reemplazó por un subagente con el mismo foco (el diagnóstico inicial, "falta el remoto",
+  era incorrecto).
 - Entorno: PHP 8.3 keg-only con 8.6 por defecto, `pcov` con dos fallas de instalación,
   variables de zsh, orden Rector → Pint.
 
