@@ -1127,3 +1127,36 @@ outbox, publisher con dos suscriptores.
 
 **Tests** — `composer check`: Pint ✅ · PHPStan max ✅ · Rector ✅ · Pest 383/383 ✅
 (630 assertions) · coverage **100 %**.
+
+### 2026-12-15 · Paso 3 · 5/7 — Adapters de PayFlow y Mailer
+
+**Qué se hizo**
+- `Infrastructure/Payment/PayFlowPaymentGateway(PayFlowClient)`: cobra con el monto como
+  string de 2 decimales y el `bookingId` como clave de idempotencia (D88);
+  `TimeoutException` → `PaymentUnavailable`, rechazo → `PaymentRejected` (D87); aprobado
+  sin id de transacción → `UnexpectedValueException` (respuesta inválida del proveedor, no
+  es un código del spec, D75).
+- `Infrastructure/Notification/MailerNotifier(Mailer)`: envía `type` como template con
+  sus datos; captura **solo** `MailerException` → `NotificationFailed` (conserva la causa);
+  cualquier otro error es un bug y sale.
+- `MissingPaymentGateway` / `MissingNotifier`: null objects que lanzan `LogicException`
+  indicando qué dependencia pasar a `Api::create()` (D83).
+- `tests/Support/FakePayFlowClient` y `FakeMailer`: implementan los clientes supuestos.
+  El fake de PayFlow respeta la clave de idempotencia y permite guionar rechazo, timeout,
+  **timeout después de cobrar** y aprobación sin id. El de Mailer puede estar caído o
+  fallar para ciertas reservas.
+
+**Prueba de D88** — `timeoutAfterChargingNext()`: el primer intento cobra pero da
+timeout (`payment_unavailable`); el reintento devuelve la misma transacción y PayFlow
+cobró **una sola vez**.
+
+**TDD** — rojo: adapters inexistentes (11 tests) → verde. Rector propuso 2 cambios de
+estilo en tests (`??` en el fake, tipo de retorno en una arrow fn): `rector:fix` y luego
+`lint:fix`.
+
+**Fricción** — Rector avisa que `withPreparedSets(earlyReturn: true)` está deprecado (sus
+reglas pasaron a `codeQuality`/`codingStyle`). Es un cambio de configuración: se propone
+en el cierre del paso, sin tocarlo ahora.
+
+**Tests** — `composer check`: Pint ✅ · PHPStan max ✅ · Rector ✅ · Pest 394/394 ✅
+(646 assertions) · coverage **100 %**.
