@@ -1097,3 +1097,33 @@ reintento usa la misma referencia.
 
 **Tests** — `composer check`: Pint ✅ · PHPStan max ✅ · Rector ✅ · Pest 368/368 ✅
 (607 assertions) · coverage **100 %**.
+
+### 2026-12-15 · Paso 3 · 4/7 — Avisos: outbox, suscriptor y flush
+
+**Qué se hizo**
+- Puertos en `Application/Port`: `DomainEventSubscriber`, `NotificationOutbox`
+  (`add`, `pending()` FIFO con claves estables, `markDelivered`) y `Notifier`
+  (`@throws NotificationFailed`).
+- `Application/Notification`: `Notification(type, data)`; `QueueBookingNotifications`
+  (suscriptor, D86) traduce `BookingPaid` → `booking_paid {booking, amount}` y
+  `BookingCancelled` → `booking_cancelled {booking, fee}`, e ignora el resto;
+  `FlushNotifications` entrega en orden, cuenta las entregas, deja pendiente la que falla
+  (conserva su lugar) y sigue; una entregada no se reenvía.
+- `InMemoryDomainEventPublisher` recibe suscriptores y les entrega cada evento en orden,
+  de forma síncrona (sigue guardando `published()`); `InMemoryNotificationOutbox`.
+
+**Detalles D68**
+- `Notification` vive en Application, no en Domain: el aviso es un mecanismo de entrega,
+  no una regla de negocio (la regla es el evento).
+- `NotificationFailed` es una excepción técnica (`RuntimeException`), no
+  `DomainRuleViolation`: nunca llega a `Api` como código de error.
+- `tests/Support/ScriptedNotifier`: entrega y registra; falla para los ids de reserva que
+  se le indiquen (`failFor()`; sin argumentos vuelve a entregar todo).
+
+**TDD** — rojo: clases inexistentes (15 tests) → verde. Casos: mapeo de cada evento,
+eventos ignorados, flush vacío, orden y conteo, sin reenvío, fallo intermedio, reintento
+del fallido primero, Mailer caído (0 entregados, todo pendiente), claves estables del
+outbox, publisher con dos suscriptores.
+
+**Tests** — `composer check`: Pint ✅ · PHPStan max ✅ · Rector ✅ · Pest 383/383 ✅
+(630 assertions) · coverage **100 %**.
