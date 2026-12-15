@@ -1045,3 +1045,26 @@ archivos borrados.
 
 **Tests** — `composer check`: Pint ✅ · PHPStan max ✅ · Rector ✅ · Pest 339/339 ✅
 (532 assertions) · coverage **100 %**.
+
+### 2026-12-15 · Paso 3 · 2/7 — Pago en el dominio
+
+**Qué se hizo**
+- `BookingStatus::Paid`: se puede cancelar y ocupa el horario; nuevo `canBePaid()` (solo
+  `Confirmed`). Los `match` siguen exhaustivos (D76: la tabla de transiciones crece una fila).
+- `TransactionId` (VO con `StringIdentifier`, como los demás ids).
+- `Booking::markPaid(?TransactionId)`: guarda `canBePaid` → `InvalidBookingState`; queda
+  `Paid`, recuerda que se pagó (`hasBeenPaid()`, también después de cancelar, D82) y
+  registra `BookingPaid(bookingId, customerId, amount = price)`.
+- `BookingError`: `invalid_state`, `payment_rejected`, `payment_unavailable`, con sus
+  excepciones (`InvalidBookingState::cannotPay`, `PaymentRejected::forBooking`,
+  `PaymentUnavailable::forBooking`, D87).
+
+**Detalles D68** — `markPaid` recibe el cobro ya hecho: un rechazo o un timeout nunca tocan
+la reserva. Pagar dos veces se rechaza en el agregado; devolver el mismo resultado
+(idempotencia) es responsabilidad de `PayBooking`.
+
+**TDD** — rojo: `ValueError` por el caso `paid` inexistente (datasets con strings, lección
+del paso 2) y clases/métodos faltantes → verde.
+
+**Tests** — `composer check`: Pint ✅ · PHPStan max ✅ · Rector ✅ · Pest 356/356 ✅
+(568 assertions) · coverage **100 %**.

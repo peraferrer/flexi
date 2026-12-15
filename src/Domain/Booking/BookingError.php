@@ -18,6 +18,9 @@ enum BookingError: string implements ErrorCode
     case NotFound = 'booking_not_found';
     case AlreadyCancelled = 'already_cancelled';
     case TooLate = 'too_late';
+    case InvalidState = 'invalid_state';
+    case PaymentRejected = 'payment_rejected';
+    case PaymentUnavailable = 'payment_unavailable';
 
     #[Override]
     public function code(): string

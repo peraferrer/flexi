@@ -6,7 +6,9 @@ namespace App\Domain\Booking;
 
 use App\Domain\Booking\Event\BookingCancelled;
 use App\Domain\Booking\Event\BookingConfirmed;
+use App\Domain\Booking\Event\BookingPaid;
 use App\Domain\Booking\Exception\AlreadyCancelled;
+use App\Domain\Booking\Exception\InvalidBookingState;
 use App\Domain\Booking\Exception\TooLateToCancel;
 use App\Domain\Customer\CustomerId;
 use App\Domain\Room\RoomId;
@@ -22,6 +24,10 @@ final class Booking
     use RecordsDomainEvents;
 
     private ?Money $fee = null;
+
+    private bool $paid = false;
+
+    private ?TransactionId $transaction = null;
 
     private function __construct(
         private readonly BookingId $id,
@@ -131,6 +137,38 @@ final class Booking
         $this->status = BookingStatus::Cancelled;
         $this->fee = $fee;
         $this->record(new BookingCancelled($this->id, $this->customerId, $fee));
+    }
+
+    /**
+     * The gateway charge comes already done by the use case, so a rejected or unavailable
+     * payment never changes the booking. Null transaction: nothing was charged (price 0.00).
+     * Paying twice is rejected here; returning the same result is the use case's job.
+     *
+     * @throws InvalidBookingState
+     */
+    public function markPaid(?TransactionId $transaction): void
+    {
+        if (! $this->status->canBePaid()) {
+            throw InvalidBookingState::cannotPay($this->id);
+        }
+
+        $this->status = BookingStatus::Paid;
+        $this->paid = true;
+        $this->transaction = $transaction;
+        $this->record(new BookingPaid($this->id, $this->customerId, $this->price));
+    }
+
+    /**
+     * True once paid, also after a later cancellation (D82).
+     */
+    public function hasBeenPaid(): bool
+    {
+        return $this->paid;
+    }
+
+    public function transaction(): ?TransactionId
+    {
+        return $this->transaction;
     }
 
     /**

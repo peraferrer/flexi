@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Domain\Booking\BookingId;
+use App\Domain\Booking\TransactionId;
 use App\Domain\Customer\CustomerId;
 use App\Domain\Customer\PlanCode;
 use App\Domain\Room\RoomId;
@@ -12,6 +13,7 @@ dataset('identifiers', [
     'customer id' => [CustomerId::class],
     'booking id' => [BookingId::class],
     'plan code' => [PlanCode::class],
+    'transaction id' => [TransactionId::class],
 ]);
 
 it('keeps the exact value it was given', function (string $class): void {

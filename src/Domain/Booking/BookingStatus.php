@@ -11,13 +11,25 @@ namespace App\Domain\Booking;
 enum BookingStatus: string
 {
     case Confirmed = 'confirmed';
+    case Paid = 'paid';
     case Cancelled = 'cancelled';
 
+    /**
+     * A paid booking can still be cancelled with step 2 rules (refunds are out of scope).
+     */
     public function canBeCancelled(): bool
     {
         return match ($this) {
-            self::Confirmed => true,
+            self::Confirmed, self::Paid => true,
             self::Cancelled => false,
+        };
+    }
+
+    public function canBePaid(): bool
+    {
+        return match ($this) {
+            self::Confirmed => true,
+            self::Paid, self::Cancelled => false,
         };
     }
 
@@ -27,7 +39,7 @@ enum BookingStatus: string
     public function occupiesSlot(): bool
     {
         return match ($this) {
-            self::Confirmed => true,
+            self::Confirmed, self::Paid => true,
             self::Cancelled => false,
         };
     }

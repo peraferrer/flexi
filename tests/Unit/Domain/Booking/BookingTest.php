@@ -8,9 +8,14 @@ use App\Domain\Booking\BookingId;
 use App\Domain\Booking\BookingStatus;
 use App\Domain\Booking\Event\BookingCancelled;
 use App\Domain\Booking\Event\BookingConfirmed;
+use App\Domain\Booking\Event\BookingPaid;
 use App\Domain\Booking\Exception\AlreadyCancelled;
+use App\Domain\Booking\Exception\InvalidBookingState;
+use App\Domain\Booking\Exception\PaymentRejected;
+use App\Domain\Booking\Exception\PaymentUnavailable;
 use App\Domain\Booking\Exception\TooLateToCancel;
 use App\Domain\Booking\TimeSlot;
+use App\Domain\Booking\TransactionId;
 use App\Domain\Customer\CustomerId;
 use App\Domain\Room\RoomId;
 use App\Domain\Shared\Money;
@@ -137,5 +142,82 @@ describe('cancellation (step 2)', function (): void {
 
         expect(AlreadyCancelled::withId($id)->errorCode()->code())->toBe('already_cancelled')
             ->and(TooLateToCancel::withId($id)->errorCode()->code())->toBe('too_late');
+    });
+});
+
+describe('payment (step 3)', function (): void {
+    it('is not paid and has no transaction while confirmed', function (): void {
+        $booking = confirmedBooking();
+
+        expect($booking->hasBeenPaid())->toBeFalse()
+            ->and($booking->transaction())->toBeNull();
+    });
+
+    it('becomes paid with its transaction and keeps its slot', function (): void {
+        $booking = confirmedBooking();
+        $booking->markPaid(TransactionId::fromString('txn_1'));
+
+        expect($booking->status())->toBe(BookingStatus::Paid)
+            ->and($booking->hasBeenPaid())->toBeTrue()
+            ->and($booking->transaction()?->toString())->toBe('txn_1')
+            ->and($booking->isActive())->toBeTrue();
+    });
+
+    it('becomes paid without a transaction when nothing was charged (price 0.00)', function (): void {
+        $booking = confirmedBooking();
+        $booking->markPaid(null);
+
+        expect($booking->status())->toBe(BookingStatus::Paid)
+            ->and($booking->hasBeenPaid())->toBeTrue()
+            ->and($booking->transaction())->toBeNull();
+    });
+
+    it('records a BookingPaid event with its price as the amount', function (): void {
+        $booking = confirmedBooking();
+        $booking->pullEvents();
+        $booking->markPaid(TransactionId::fromString('txn_1'));
+
+        $events = $booking->pullEvents();
+
+        expect($events)->toHaveCount(1)
+            ->and($events[0])->toBeInstanceOf(BookingPaid::class);
+
+        /** @var BookingPaid $event */
+        $event = $events[0];
+
+        expect($event->bookingId->toString())->toBe('b1')
+            ->and($event->customerId->toString())->toBe('c1')
+            ->and($event->amount->toString())->toBe('40.00');
+    });
+
+    it('rejects paying a cancelled booking (spec: invalid_state)', function (): void {
+        $booking = confirmedBooking();
+        $booking->cancel(BookingDateTime::parse('2026-03-01 08:00'), Money::zero());
+        $booking->markPaid(TransactionId::fromString('txn_1'));
+    })->throws(InvalidBookingState::class);
+
+    it('rejects paying twice: idempotency is the use case\'s job', function (): void {
+        $booking = confirmedBooking();
+        $booking->markPaid(TransactionId::fromString('txn_1'));
+        $booking->markPaid(TransactionId::fromString('txn_2'));
+    })->throws(InvalidBookingState::class);
+
+    it('can be cancelled once paid, keeping its transaction (D82)', function (): void {
+        $booking = confirmedBooking();
+        $booking->markPaid(TransactionId::fromString('txn_1'));
+        $booking->cancel(BookingDateTime::parse('2026-03-02 08:00'), Money::fromString('20.00'));
+
+        expect($booking->status())->toBe(BookingStatus::Cancelled)
+            ->and($booking->hasBeenPaid())->toBeTrue()
+            ->and($booking->transaction()?->toString())->toBe('txn_1')
+            ->and($booking->fee()?->toString())->toBe('20.00');
+    });
+
+    it('exposes the spec error codes', function (): void {
+        $id = BookingId::fromString('b1');
+
+        expect(InvalidBookingState::cannotPay($id)->errorCode()->code())->toBe('invalid_state')
+            ->and(PaymentRejected::forBooking($id)->errorCode()->code())->toBe('payment_rejected')
+            ->and(PaymentUnavailable::forBooking($id)->errorCode()->code())->toBe('payment_unavailable');
     });
 });
