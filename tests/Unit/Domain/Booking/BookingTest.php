@@ -14,6 +14,7 @@ use App\Domain\Booking\Exception\InvalidBookingState;
 use App\Domain\Booking\Exception\PaymentRejected;
 use App\Domain\Booking\Exception\PaymentUnavailable;
 use App\Domain\Booking\Exception\TooLateToCancel;
+use App\Domain\Booking\PaymentReference;
 use App\Domain\Booking\TimeSlot;
 use App\Domain\Booking\TransactionId;
 use App\Domain\Customer\CustomerId;
@@ -214,10 +215,63 @@ describe('payment (step 3)', function (): void {
     });
 
     it('exposes the spec error codes', function (): void {
-        $id = BookingId::fromString('b1');
+        $reference = PaymentReference::fromString('b1#1');
 
-        expect(InvalidBookingState::cannotPay($id)->errorCode()->code())->toBe('invalid_state')
-            ->and(PaymentRejected::forBooking($id)->errorCode()->code())->toBe('payment_rejected')
-            ->and(PaymentUnavailable::forBooking($id)->errorCode()->code())->toBe('payment_unavailable');
+        expect(InvalidBookingState::cannotPay(BookingId::fromString('b1'))->errorCode()->code())->toBe('invalid_state')
+            ->and(PaymentRejected::withReference($reference)->errorCode()->code())->toBe('payment_rejected')
+            ->and(PaymentUnavailable::withReference($reference)->errorCode()->code())->toBe('payment_unavailable');
     });
+});
+
+describe('payment attempts (D90, D91)', function (): void {
+    it('starts with the first payment reference and nothing to verify', function (): void {
+        $booking = confirmedBooking();
+
+        expect($booking->paymentReference()->toString())->toBe('b1#1')
+            ->and($booking->hasPaymentToVerify())->toBeFalse();
+    });
+
+    it('moves to a new reference after a rejection: the gateway keeps answering a used key the same', function (): void {
+        $booking = confirmedBooking();
+        $booking->paymentRejected();
+
+        expect($booking->paymentReference()->toString())->toBe('b1#2')
+            ->and($booking->status())->toBe(BookingStatus::Confirmed)
+            ->and($booking->hasPaymentToVerify())->toBeFalse();
+    });
+
+    it('keeps the reference after an uncertain outcome, so a retry cannot charge twice, and flags it for verification', function (): void {
+        $booking = confirmedBooking();
+        $booking->paymentOutcomeUnknown();
+
+        expect($booking->paymentReference()->toString())->toBe('b1#1')
+            ->and($booking->status())->toBe(BookingStatus::Confirmed)
+            ->and($booking->hasPaymentToVerify())->toBeTrue();
+    });
+
+    it('clears the verification flag once the outcome is known', function (string $outcome, bool $paid): void {
+        $booking = confirmedBooking();
+        $booking->paymentOutcomeUnknown();
+
+        $paid ? $booking->markPaid(TransactionId::fromString('txn_1')) : $booking->{$outcome}();
+
+        expect($booking->hasPaymentToVerify())->toBeFalse();
+    })->with([
+        'paid' => ['markPaid', true],
+        'rejected' => ['paymentRejected', false],
+    ]);
+
+    it('keeps the verification flag when cancelled, as a trace of a possibly hidden charge', function (): void {
+        $booking = confirmedBooking();
+        $booking->paymentOutcomeUnknown();
+        $booking->cancel(BookingDateTime::parse('2026-03-01 08:00'), Money::zero());
+
+        expect($booking->hasPaymentToVerify())->toBeTrue();
+    });
+
+    it('rejects recording attempts on bookings that cannot be paid', function (string $attempt): void {
+        $booking = confirmedBooking();
+        $booking->markPaid(TransactionId::fromString('txn_1'));
+        $booking->{$attempt}();
+    })->throws(InvalidBookingState::class)->with(['paymentRejected', 'paymentOutcomeUnknown']);
 });

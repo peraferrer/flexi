@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 use App\Application\Notification\Notification;
-use App\Domain\Booking\BookingId;
+use App\Domain\Booking\PaymentReference;
 use App\Domain\Shared\Money;
 use App\Infrastructure\Notification\MissingNotifier;
 use App\Infrastructure\Payment\MissingPaymentGateway;
@@ -14,7 +14,7 @@ use App\Infrastructure\Payment\MissingPaymentGateway;
 */
 
 it('fails loudly when charging without a configured payment gateway', function (): void {
-    (new MissingPaymentGateway)->charge(BookingId::fromString('b1'), Money::fromString('40.00'));
+    (new MissingPaymentGateway)->charge(PaymentReference::fromString('b1#1'), Money::fromString('40.00'));
 })->throws(LogicException::class, 'payments');
 
 it('fails loudly when notifying without a configured mailer', function (): void {

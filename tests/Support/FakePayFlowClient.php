@@ -11,7 +11,8 @@ use PayFlow\TimeoutException;
 
 /**
  * In-memory PayFlow for tests, following the assumed contract (D81): approves with txn_<n>
- * unless an outcome is scripted, and honours idempotency keys like the real gateway would.
+ * unless an outcome is scripted, and honours idempotency keys like the real gateway would:
+ * a key already answered (approved or rejected) gets the same answer again.
  */
 final class FakePayFlowClient implements PayFlowClient
 {
@@ -71,7 +72,7 @@ final class FakePayFlowClient implements PayFlowClient
         $this->calls[] = ['amount' => $amount, 'idempotencyKey' => $idempotencyKey];
 
         return $this->results[$idempotencyKey] ?? match (array_shift($this->outcomes)) {
-            'reject' => new ChargeResult(approved: false),
+            'reject' => $this->results[$idempotencyKey] = new ChargeResult(approved: false),
             'timeout' => throw new TimeoutException('PayFlow did not answer in time.'),
             'timeout_after_charging' => $this->timeoutAfter($this->approve($idempotencyKey)),
             'approve_without_id' => new ChargeResult(approved: true),

@@ -26,8 +26,9 @@ final readonly class PayBooking
 
     /**
      * Checks the rules in the order of the plan and returns the transaction, null when
-     * nothing was charged (price 0.00). The charge happens before touching the booking,
-     * so a failed payment leaves it confirmed and retryable.
+     * nothing was charged (price 0.00). A failed payment leaves the booking confirmed and
+     * retryable: after a rejection with a new reference (D90), after an uncertain outcome
+     * with the same one, flagged for verification (D91).
      *
      * @throws BookingNotFound
      * @throws InvalidBookingState
@@ -47,9 +48,7 @@ final readonly class PayBooking
             throw InvalidBookingState::cannotPay($booking->id());
         }
 
-        $transaction = $booking->price()->isPositive()
-            ? $this->payments->charge($booking->id(), $booking->price())
-            : null;
+        $transaction = $booking->price()->isPositive() ? $this->charge($booking) : null;
 
         $booking->markPaid($transaction);
 
@@ -57,6 +56,27 @@ final readonly class PayBooking
         $this->events->publish(...$booking->pullEvents());
 
         return $transaction;
+    }
+
+    /**
+     * @throws PaymentRejected
+     * @throws PaymentUnavailable
+     */
+    private function charge(Booking $booking): TransactionId
+    {
+        try {
+            return $this->payments->charge($booking->paymentReference(), $booking->price());
+        } catch (PaymentRejected $rejected) {
+            $booking->paymentRejected();
+            $this->bookings->save($booking);
+
+            throw $rejected;
+        } catch (PaymentUnavailable $unknown) {
+            $booking->paymentOutcomeUnknown();
+            $this->bookings->save($booking);
+
+            throw $unknown;
+        }
     }
 
     private function findBooking(string $id): Booking

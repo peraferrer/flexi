@@ -35,7 +35,7 @@ describe('pay()', function (): void {
                 'price' => '40.00',
                 'transaction' => 'txn_1',
             ])
-            ->and($this->payments->calls)->toBe([['amount' => '40.00', 'idempotencyKey' => 'b1']]);
+            ->and($this->payments->calls)->toBe([['amount' => '40.00', 'idempotencyKey' => 'b1#1']]);
     });
 
     it('spec: paying a paid booking returns the same result without charging again', function (): void {
@@ -64,17 +64,25 @@ describe('pay()', function (): void {
             ->and($this->payments->calls)->toBe([]);
     });
 
-    it('spec: keeps the booking confirmed and retryable when PayFlow rejects or times out', function (string $outcome, string $error): void {
+    it('spec: keeps the booking confirmed and retryable when PayFlow rejects or times out', function (string $outcome, string $error, array $keys): void {
         $this->payments->{$outcome}();
 
         expect($this->api->pay('b1'))->toBe(['ok' => false, 'error' => $error])
             ->and($this->api->booking('b1'))->toMatchArray(['status' => 'confirmed'])
             ->and($this->api->booking('b1'))->not->toHaveKey('transaction')
-            ->and($this->api->pay('b1'))->toBe(['ok' => true, 'status' => 'paid', 'transaction' => 'txn_1']);
+            ->and($this->api->pay('b1'))->toBe(['ok' => true, 'status' => 'paid', 'transaction' => 'txn_1'])
+            ->and(array_column($this->payments->calls, 'idempotencyKey'))->toBe($keys);
     })->with([
-        'rejected' => ['rejectNext', 'payment_rejected'],
-        'timeout' => ['timeoutNext', 'payment_unavailable'],
+        'rejected: new key on retry (D90)' => ['rejectNext', 'payment_rejected', ['b1#1', 'b1#2']],
+        'timeout: same key on retry (D88)' => ['timeoutNext', 'payment_unavailable', ['b1#1', 'b1#1']],
     ]);
+
+    it('answers payment_unavailable, not an exception, when PayFlow approves without a transaction (D91)', function (): void {
+        $this->payments->approveWithoutIdNext();
+
+        expect($this->api->pay('b1'))->toBe(['ok' => false, 'error' => 'payment_unavailable'])
+            ->and($this->api->booking('b1'))->toMatchArray(['status' => 'confirmed']);
+    });
 
     it('does not charge twice when a timeout hid a successful charge (D88)', function (): void {
         $this->payments->timeoutAfterChargingNext();

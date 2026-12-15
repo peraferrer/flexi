@@ -29,6 +29,10 @@ final class Booking
 
     private ?TransactionId $transaction = null;
 
+    private int $paymentAttempt = 1;
+
+    private bool $paymentToVerify = false;
+
     private function __construct(
         private readonly BookingId $id,
         private readonly RoomId $roomId,
@@ -148,13 +152,12 @@ final class Booking
      */
     public function markPaid(?TransactionId $transaction): void
     {
-        if (! $this->status->canBePaid()) {
-            throw InvalidBookingState::cannotPay($this->id);
-        }
+        $this->guardPayable();
 
         $this->status = BookingStatus::Paid;
         $this->paid = true;
         $this->transaction = $transaction;
+        $this->paymentToVerify = false;
         $this->record(new BookingPaid($this->id, $this->customerId, $this->price));
     }
 
@@ -172,10 +175,61 @@ final class Booking
     }
 
     /**
+     * Idempotency key of the current payment attempt (D90).
+     */
+    public function paymentReference(): PaymentReference
+    {
+        return PaymentReference::fromString(sprintf('%s#%d', $this->id->toString(), $this->paymentAttempt));
+    }
+
+    /**
+     * A definitive rejection: the next attempt needs a new reference, because the gateway
+     * answers a used one with the same rejection (D90).
+     *
+     * @throws InvalidBookingState
+     */
+    public function paymentRejected(): void
+    {
+        $this->guardPayable();
+
+        $this->paymentAttempt++;
+        $this->paymentToVerify = false;
+    }
+
+    /**
+     * Timeout or invalid answer: the charge may have happened (D91). The reference is kept,
+     * so a retry cannot charge twice, and the booking stays flagged for verification, also
+     * if it is cancelled instead of retried. Reconciliation is out of scope.
+     *
+     * @throws InvalidBookingState
+     */
+    public function paymentOutcomeUnknown(): void
+    {
+        $this->guardPayable();
+
+        $this->paymentToVerify = true;
+    }
+
+    public function hasPaymentToVerify(): bool
+    {
+        return $this->paymentToVerify;
+    }
+
+    /**
      * Plan's included half hours this booking consumed; summed to derive monthly usage (D77).
      */
     public function includedHalfHours(): int
     {
         return $this->includedHalfHours;
+    }
+
+    /**
+     * @throws InvalidBookingState
+     */
+    private function guardPayable(): void
+    {
+        if (! $this->status->canBePaid()) {
+            throw InvalidBookingState::cannotPay($this->id);
+        }
     }
 }

@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Tests\Support;
 
 use App\Application\Port\PaymentGateway;
-use App\Domain\Booking\BookingId;
+use App\Domain\Booking\PaymentReference;
 use App\Domain\Booking\TransactionId;
 use App\Domain\Shared\Money;
 use Override;
@@ -31,7 +31,7 @@ final class ScriptedPaymentGateway implements PaymentGateway
     }
 
     #[Override]
-    public function charge(BookingId $reference, Money $amount): TransactionId
+    public function charge(PaymentReference $reference, Money $amount): TransactionId
     {
         $this->charges[] = ['reference' => $reference->toString(), 'amount' => $amount->toString()];
 

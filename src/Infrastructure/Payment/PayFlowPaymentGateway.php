@@ -5,15 +5,14 @@ declare(strict_types=1);
 namespace App\Infrastructure\Payment;
 
 use App\Application\Port\PaymentGateway;
-use App\Domain\Booking\BookingId;
 use App\Domain\Booking\Exception\PaymentRejected;
 use App\Domain\Booking\Exception\PaymentUnavailable;
+use App\Domain\Booking\PaymentReference;
 use App\Domain\Booking\TransactionId;
 use App\Domain\Shared\Money;
 use Override;
 use PayFlow\PayFlowClient;
 use PayFlow\TimeoutException;
-use UnexpectedValueException;
 
 /**
  * Adapts the PayFlow client (not modified) to the PaymentGateway port. ASSUMPTION (D81):
@@ -25,20 +24,22 @@ final readonly class PayFlowPaymentGateway implements PaymentGateway
     public function __construct(private PayFlowClient $client) {}
 
     #[Override]
-    public function charge(BookingId $reference, Money $amount): TransactionId
+    public function charge(PaymentReference $reference, Money $amount): TransactionId
     {
         try {
             $result = $this->client->charge($amount->toString(), $reference->toString());
         } catch (TimeoutException) {
-            throw PaymentUnavailable::forBooking($reference);
+            throw PaymentUnavailable::withReference($reference);
         }
 
         if (! $result->approved) {
-            throw PaymentRejected::forBooking($reference);
+            throw PaymentRejected::withReference($reference);
         }
 
+        // Approved without a transaction: the charge may have happened, but it cannot be
+        // recorded. Treated as an uncertain outcome, never as an exception out of Api (D91).
         if ($result->transactionId === null || $result->transactionId === '') {
-            throw new UnexpectedValueException(sprintf('PayFlow approved booking "%s" without a transaction id.', $reference->toString()));
+            throw PaymentUnavailable::withReference($reference);
         }
 
         return TransactionId::fromString($result->transactionId);

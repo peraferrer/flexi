@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Infrastructure\Payment;
 
 use App\Application\Port\PaymentGateway;
-use App\Domain\Booking\BookingId;
+use App\Domain\Booking\PaymentReference;
 use App\Domain\Booking\TransactionId;
 use App\Domain\Shared\Money;
 use LogicException;
@@ -17,7 +17,7 @@ use Override;
 final readonly class MissingPaymentGateway implements PaymentGateway
 {
     #[Override]
-    public function charge(BookingId $reference, Money $amount): TransactionId
+    public function charge(PaymentReference $reference, Money $amount): TransactionId
     {
         throw new LogicException('No payment gateway configured: pass "payments" to Api::create().');
     }

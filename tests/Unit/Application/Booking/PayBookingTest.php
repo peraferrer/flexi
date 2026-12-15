@@ -12,6 +12,7 @@ use App\Domain\Booking\Exception\BookingNotFound;
 use App\Domain\Booking\Exception\InvalidBookingState;
 use App\Domain\Booking\Exception\PaymentRejected;
 use App\Domain\Booking\Exception\PaymentUnavailable;
+use App\Domain\Booking\PaymentReference;
 use App\Domain\Shared\Money;
 use App\Infrastructure\Event\InMemoryDomainEventPublisher;
 use App\Infrastructure\Persistence\InMemoryBookingRepository;
@@ -45,13 +46,13 @@ it('rejects unknown or blank booking ids (booking_not_found)', function (string 
     $this->pay->handle(payCommand($id));
 })->throws(BookingNotFound::class)->with(['unknown' => ['b9'], 'blank' => ['']]);
 
-it('charges the booking price with the booking id as reference and marks it paid', function (): void {
+it('charges the booking price with its payment reference and marks it paid', function (): void {
     $transaction = $this->pay->handle(payCommand());
 
     $booking = $this->bookings->find(BookingId::fromString('b1'));
 
     expect($transaction?->toString())->toBe('txn_1')
-        ->and($this->gateway->charges)->toBe([['reference' => 'b1', 'amount' => '40.00']])
+        ->and($this->gateway->charges)->toBe([['reference' => 'b1#1', 'amount' => '40.00']])
         ->and($booking?->status())->toBe(BookingStatus::Paid)
         ->and($booking?->transaction()?->toString())->toBe('txn_1');
 });
@@ -98,7 +99,7 @@ it('rejects paying a cancelled booking without calling the gateway (invalid_stat
         ->and($this->gateway->charges)->toHaveCount($chargesBefore);
 })->with(['confirmed then cancelled' => [false], 'paid then cancelled' => [true]]);
 
-it('keeps the booking confirmed when the gateway fails, and lets it be paid again', function (Throwable $failure): void {
+it('keeps the booking confirmed when the gateway fails, and lets it be paid again (D90, D91)', function (Throwable $failure, array $references, bool $toVerify): void {
     $this->gateway->failNextWith($failure);
 
     expect(fn () => $this->pay->handle(payCommand()))->toThrow($failure::class);
@@ -107,13 +108,23 @@ it('keeps the booking confirmed when the gateway fails, and lets it be paid agai
 
     expect($booking?->status())->toBe(BookingStatus::Confirmed)
         ->and($booking?->transaction())->toBeNull()
+        ->and($booking?->hasPaymentToVerify())->toBe($toVerify)
         ->and(paidEvents($this->events))->toBe([]);
 
     $retry = $this->pay->handle(payCommand());
 
     expect($retry?->toString())->toBe('txn_2')
-        ->and(array_column($this->gateway->charges, 'reference'))->toBe(['b1', 'b1']);
+        ->and(array_column($this->gateway->charges, 'reference'))->toBe($references)
+        ->and($this->bookings->find(BookingId::fromString('b1'))?->hasPaymentToVerify())->toBeFalse();
 })->with([
-    'rejected (payment_rejected)' => [fn (): PaymentRejected => PaymentRejected::forBooking(BookingId::fromString('b1'))],
-    'timeout (payment_unavailable)' => [fn (): PaymentUnavailable => PaymentUnavailable::forBooking(BookingId::fromString('b1'))],
+    'rejected: retry with a new reference' => [
+        fn (): PaymentRejected => PaymentRejected::withReference(PaymentReference::fromString('b1#1')),
+        ['b1#1', 'b1#2'],
+        false,
+    ],
+    'uncertain: retry with the same reference, flagged meanwhile' => [
+        fn (): PaymentUnavailable => PaymentUnavailable::withReference(PaymentReference::fromString('b1#1')),
+        ['b1#1', 'b1#1'],
+        true,
+    ],
 ]);
