@@ -968,3 +968,80 @@ contrato de `Api` (D75).
   toda regla de arquitectura se valida contra una violación real; (2) un dataset que
   referencia un enum case inexistente rompe la colección de toda la suite; (3) los FQN
   inline no los corrigen ni Pint ni Rector.
+
+### 2026-12-15 · Paso 3 — Contrato externo faltante y decisiones
+
+**Qué se hizo** — Se releyó el spec del paso 3 (Notion). El spec remite a `docs/payflow.md`
+y `docs/mailer.md` para ver cómo se usan los clientes de PayFlow y Mailer, pero **no
+están en el repo ni en el Notion**. Los pidió el usuario y todavía no llegaron. Se analizó
+si convenía avanzar con un contrato supuesto y cuánto costaría cambiarlo después.
+
+**Análisis de impacto** — Los puertos (`PaymentGateway`, `Notifier`) salen del spec, no de
+los docs que faltan: dominio, casos de uso y tests unitarios no conocen a los clientes.
+
+| Si los docs reales difieren en… | Qué se toca | Costo |
+|---|---|---|
+| Nombres/firmas, formato del monto o de la respuesta | 2 adapters + fakes de smoke | Bajo |
+| Cómo señalan rechazo vs timeout | Traducción dentro del adapter | Bajo |
+| PayFlow acepta (o no) clave de idempotencia | Adapter; si no la acepta, riesgo documentado | Bajo |
+| PayFlow asíncrono (pending/webhook) | Puerto, estado y caso de uso | Medio/alto (el spec no lo sugiere) |
+| Mailer exige destinatario/email | `Customer` no tiene email: mapeo nuevo | Medio |
+
+**Decisiones**
+
+| # | Decisión | Elegida | Alternativas descartadas | Motivo |
+|---|----------|---------|--------------------------|--------|
+| D81 | Docs de PayFlow/Mailer ausentes | **Avanzar con clientes y adapters supuestos**, marcados `ASSUMPTION`, tratados como si fueran los reales; al llegar los docs se reemplazan | Esperar los docs | El paso 3 es el de más peso; la arquitectura hexagonal confina el supuesto a 2 adapters + fakes. Reemplazarlo demuestra el aislamiento |
+| D82 · A1 | `booking()` de una reserva pagada y luego cancelada | **Conserva `transaction`**: aparece si la reserva se pagó alguna vez (con `status cancelled` y `fee`) | Solo mientras `status = paid` | Rastro del cobro realizado (base para un reembolso futuro, fuera del reto) |
+| D83 · A2 | `pay()` / `flushNotifications()` sin `payments` / `mailer` | **Excepción al usar la dependencia faltante** (`LogicException`); `create()` sigue funcionando sin deps | Gateway nulo que devuelve `payment_unavailable`; exigirlas en `create()` | Principio D75: un error de configuración no es un código del spec. Exigirlas rompería los tests de los pasos 1 y 2 |
+| D84 · A3 | Aviso al cancelar una reserva no pagada | **Siempre** se genera `booking_cancelled` | Solo si estaba pagada | Lectura literal ("al cancelar"); el cliente se entera de la penalidad |
+| D85 · A4 | Aviso al pagar con precio `0.00` | **Sí**, `booking_paid` con `amount '0.00'` | Sin aviso | Queda pagada como cualquier otra: regla uniforme |
+| D86 · B1 | Origen de los avisos pendientes (outbox) | **Suscriptor de Domain Events**: `Booking` registra `BookingPaid`/`BookingCancelled`, el publisher los entrega a un suscriptor que los encola | El caso de uso escribe en el outbox | Usa lo preparado en D31; los casos de uso no conocen los avisos (SRP) y un aviso nuevo no toca casos de uso |
+| D87 · B2 | Cómo informa el gateway rechazo y timeout | **Excepciones tipadas** `PaymentRejected` / `PaymentUnavailable` (`DomainRuleViolation`) | Result object | Consistente con D33: `Api` las traduce sin lógica nueva; un solo mecanismo de errores |
+| D88 · B3 | Idempotencia de `pay` | **Estado de la reserva + `bookingId` como clave de idempotencia** hacia PayFlow | Solo estado | El estado evita recobrar una reserva pagada; la clave cubre el timeout tras un cobro exitoso (que PayFlow la acepte es parte del supuesto D81) |
+| D89 · B4 | Ubicación de los clientes supuestos | **`external/` con namespaces `PayFlow\` y `Mailer\`** en el `autoload` de `composer.json`, fuera de `App\` | `src/External` (`App\External\…`) | Se tratan como código del proveedor: quedan fuera de la app (hexagonal), fuera de coverage/PHPStan de `src/`, y reemplazarlos solo ajusta los adapters. Arch test: solo `Infrastructure` los usa |
+
+**Interpretación (D68)** — "`flushNotifications()` los envía en orden": FIFO por orden de
+creación; un aviso que falló conserva su lugar y sale primero en el próximo flush.
+
+**Claude Code** — `notion-search` confirmó que los docs no están en el Notion;
+`AskUserQuestion` para los bloques A (ambigüedades) y B (patrones). El usuario aprobó
+editar el `autoload` de `composer.json` y correr `composer dump-autoload` (no es una
+dependencia nueva).
+
+### 2026-12-15 · Paso 3 — Plan aprobado
+
+Plan armado en Plan Mode con la skill `feature-plan`; copia en
+[`docs/plans/paso-3-pago-y-notificaciones.md`](plans/paso-3-pago-y-notificaciones.md).
+7 pasos TDD: clientes supuestos en `external/` + autoload → `Paid` en el dominio →
+`PayBooking` → avisos (outbox por suscriptor de eventos) → adapters PayFlow/Mailer →
+`Api::pay` / `flushNotifications` + smoke → cierre con `/code-review`, `review-checklist`
+y `/security-review`.
+
+**Detalles D68** — clientes supuestos como interfaces (`PayFlow\PayFlowClient`,
+`Mailer\Mailer`) para que los tests entreguen fakes; `TransactionId` como VO; errores de
+pago en el módulo Booking; `NotificationFailed` es una excepción técnica (no
+`DomainRuleViolation`); `Missing*` como null objects que lanzan `LogicException` (D83).
+
+### 2026-12-15 · Paso 3 · 1/7 — Clientes supuestos en `external/`
+
+**Qué se hizo**
+- `external/PayFlow/` (`PayFlowClient` interface, `ChargeResult`, `TimeoutException`) y
+  `external/Mailer/` (`Mailer` interface, `MailerException`), todos con docblock
+  `ASSUMPTION (D81)`, más `external/README.md` que explica el supuesto y cómo reemplazarlo.
+- `composer.json`: `PayFlow\` y `Mailer\` en `autoload.psr-4`; `composer dump-autoload`
+  (autorizado por el usuario).
+- `tests/ArchTest.php`: los clientes cargan desde `external/`; `App\Domain`,
+  `App\Application` y `App\Api` no usan `PayFlow` ni `Mailer`.
+
+**Contrato supuesto** — `PayFlowClient::charge(string $amount, string $idempotencyKey): ChargeResult`
+(lanza `TimeoutException`); `Mailer::send(string $template, array $data): void` (lanza
+`MailerException`). Interfaces para que los tests entreguen fakes (D68).
+
+**TDD** — rojo: el test de autoload falló antes de `dump-autoload` ("Failed asserting that
+false is true") → verde tras regenerarlo. La regla arch se probó con una violación real
+(`LeakProbe` temporal en `Domain/Shared` y `Application/Port`): falló en ambos casos;
+archivos borrados.
+
+**Tests** — `composer check`: Pint ✅ · PHPStan max ✅ · Rector ✅ · Pest 339/339 ✅
+(532 assertions) · coverage **100 %**.

@@ -70,3 +70,13 @@ arch('no domain module depends on the Plan module: it sits on top of them (D80)'
     ->and('App\\Domain\\Room')->not->toUse('App\\Domain\\Plan')
     ->and('App\\Domain\\Customer')->not->toUse('App\\Domain\\Plan')
     ->and('App\\Domain\\Shared')->not->toUse('App\\Domain\\Plan');
+
+test('assumed vendor clients autoload from external/ (D89)', function (): void {
+    expect(interface_exists(PayFlow\PayFlowClient::class))->toBeTrue()
+        ->and(interface_exists(Mailer\Mailer::class))->toBeTrue();
+});
+
+arch('only Infrastructure uses the vendor clients of PayFlow and Mailer (D89)')
+    ->expect('App\\Domain')->not->toUse(['PayFlow', 'Mailer'])
+    ->and('App\\Application')->not->toUse(['PayFlow', 'Mailer'])
+    ->and(App\Api::class)->not->toUse(['PayFlow', 'Mailer']);
