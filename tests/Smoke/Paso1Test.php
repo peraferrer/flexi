@@ -87,6 +87,50 @@ describe('book() errors through the facade', function (): void {
     });
 });
 
+describe('book() time rules through the facade (spec rule 3: invalid_time)', function (): void {
+    it('accepts every valid slot of the spec', function (string $start, string $end, string $price): void {
+        expect($this->api->book('b1', 'A', 'c1', $start, $end, 2))->toBe(['ok' => true, 'price' => $price]);
+    })->with([
+        'opens at 08:00, 1 h minimum' => ['2026-03-02 08:00', '2026-03-02 09:00', '20.00'],
+        'may end exactly at 20:00' => ['2026-03-02 19:00', '2026-03-02 20:00', '20.00'],
+        '8 h maximum' => ['2026-03-02 08:00', '2026-03-02 16:00', '160.00'],
+        'half hours count (:30 start and end)' => ['2026-03-02 08:30', '2026-03-02 10:00', '30.00'],
+    ]);
+
+    it('rejects every invalid slot of the spec', function (string $start, string $end): void {
+        expect($this->api->book('b1', 'A', 'c1', $start, $end, 2))->toBe(['ok' => false, 'error' => 'invalid_time']);
+    })->with([
+        'spec: starts 07:30, before opening' => ['2026-03-02 07:30', '2026-03-02 09:00'],
+        'spec: starts at :15' => ['2026-03-02 09:15', '2026-03-02 10:00'],
+        'ends at :45' => ['2026-03-02 09:00', '2026-03-02 10:45'],
+        'ends after 20:00' => ['2026-03-02 19:00', '2026-03-02 20:30'],
+        'starts at 20:00' => ['2026-03-02 20:00', '2026-03-02 21:00'],
+        'shorter than 1 h' => ['2026-03-02 09:00', '2026-03-02 09:30'],
+        'longer than 8 h' => ['2026-03-02 08:00', '2026-03-02 16:30'],
+        'end equals start' => ['2026-03-02 09:00', '2026-03-02 09:00'],
+        'end before start' => ['2026-03-02 11:00', '2026-03-02 09:00'],
+        'different days' => ['2026-03-02 18:00', '2026-03-03 09:00'],
+        'impossible date' => ['2026-02-30 09:00', '2026-02-30 10:00'],
+        'wrong format (single digits)' => ['2026-3-2 9:00', '2026-3-2 10:00'],
+        'wrong format (seconds)' => ['2026-03-02 09:00:00', '2026-03-02 10:00:00'],
+        'not a date' => ['tomorrow', 'later'],
+    ]);
+});
+
+describe('book() error order through the facade (spec: first error that applies)', function (): void {
+    it('returns the first error in spec order when several apply', function (array $args, string $error): void {
+        $this->api->book('b1', 'A', 'c1', '2026-03-02 09:00', '2026-03-02 11:00', 4);
+
+        expect($this->api->book(...$args))->toBe(['ok' => false, 'error' => $error]);
+    })->with([
+        'duplicate_id before everything else' => [['b1', 'Z', 'c9', 'bad', 'bad', 0], 'duplicate_id'],
+        'room_not_found before customer_not_found' => [['b2', 'Z', 'c9', 'bad', 'bad', 0], 'room_not_found'],
+        'customer_not_found before invalid_time' => [['b2', 'A', 'c9', 'bad', 'bad', 0], 'customer_not_found'],
+        'invalid_time before invalid_people' => [['b2', 'A', 'c1', '2026-03-02 07:30', '2026-03-02 09:00', 99], 'invalid_time'],
+        'invalid_people before overlap' => [['b2', 'A', 'c1', '2026-03-02 09:00', '2026-03-02 11:00', 99], 'invalid_people'],
+    ]);
+});
+
 describe('addCustomer()', function (): void {
     it('registers customers on every offered plan', function (string $plan): void {
         expect($this->api->addCustomer('new', $plan))->toBe(['ok' => true]);
