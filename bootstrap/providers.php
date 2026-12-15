@@ -2,8 +2,5 @@
 
 declare(strict_types=1);
 
-use App\Providers\AppServiceProvider;
-
-return [
-    AppServiceProvider::class,
-];
+// No service providers: dependencies are wired by Infrastructure\ApiFactory (D27, D93).
+return [];

@@ -1255,3 +1255,49 @@ que verificarlo.
 
 **Tests** — `composer check`: Pint ✅ · PHPStan max ✅ · Rector ✅ · Pest 431/431 ✅
 (744 assertions) · coverage **100 %**.
+
+### 2026-12-15 · Limpieza del skeleton (D71) y rol de Laravel
+
+| # | Decisión | Elegida | Alternativas descartadas | Motivo |
+|---|---|---|---|---|
+| D92 | Restos del skeleton de Laravel | **Repo limpio**: se elimina lo que el reto no usa (DB, `User`, frontend, rutas de ejemplo, config de servicios no usados) y queda lo mínimo para que Laravel arranque y responda `/up` | Dejar el skeleton intacto | Lo que queda en el repo es lo que hay que leer: cada archivo responde a un requisito. Hay menos superficie para revisar en seguridad (auth, sesión, DB sin uso). No quedan pistas falsas, como `config/mail.php` al lado del Mailer del paso 3 o migraciones en un sistema que vive en memoria |
+| D93 | Rol de Laravel | **Capa de entrega y tooling, no base del dominio**: `Domain` y `Application` son PHP puro; Laravel aporta arranque, health check y herramientas (Larastan, Pint, Rector-Laravel, plugin de Pest) | Laravel-first: modelos de Eloquent como entidades, el contenedor como composition root, facades en los casos de uso | Ver abajo |
+
+**Por qué no depender al 100 % de Laravel en este escenario (D93)**
+- **El spec lo define así.** `App\Api` es la puerta de entrada "como si fuera la capa HTTP" y todo vive en memoria. No hay HTTP real, DB, colas ni mail de Laravel que aprovechar: usarlos sería agregar piezas sin requisito.
+- **Clientes externos no modificables.** PayFlow y Mailer se integran con puertos y adapters propios. Acoplarlos a facades o al contenedor no suma y complica los tests.
+- **Tests rápidos y que prueban la independencia.** Dominio, aplicación y smoke corren sin arrancar el framework (D65); solo `/up` lo arranca. Un arch test impide que `Domain` use `Illuminate`.
+- **Reemplazable y extensible.** Si mañana hay HTTP, un controller de Laravel llama a los casos de uso sin tocar el dominio. Si hay DB, Eloquent es un adapter más de `BookingRepository`. El framework se suma por los bordes, no desde el centro.
+- **Qué no se pierde.** El stack sigue siendo Laravel 13 y su contenedor queda disponible para la capa de entrega.
+- **Costo aceptado.** Hay wiring manual en `ApiFactory` (D27) y no se usan conveniencias de Laravel (validación, Mail, Queue), que este reto no necesita.
+
+**Qué se hizo** (texto de D92/D93 aprobado por el usuario antes de escribirlo)
+- `git rm`: `src/Models/User.php`, `src/Http/Controllers/Controller.php`,
+  `src/Providers/AppServiceProvider.php` (vacío), `database/` (migraciones, factory, seeder),
+  `resources/`, `vite.config.js`, `package.json`, `.npmrc`, `routes/web.php`,
+  `routes/console.php` y `config/{auth,database,mail,queue,session,cache,filesystems,services}.php`
+  (Laravel trae defaults). Se borró también `database/database.sqlite`, local y sin
+  versionar, que creó `composer create-project`.
+- `bootstrap/app.php`: solo `withRouting(health: '/up')`; `bootstrap/providers.php` vacío.
+- `composer.json`: sin `Database\` en el autoload; `setup` y `post-create-project-cmd` sin
+  `migrate` ni `npm`; sin el script `dev`.
+- `.env.example` y `phpunit.xml`: solo `APP_*`, `LOG_*` y `CACHE_STORE`/`SESSION_DRIVER`
+  (los defaults del framework usan `database`); `phpunit.xml` ya no excluye carpetas borradas.
+- `rector.php`: sin `routes` ni el `skip` del modelo `User`.
+- **Dependencias** (aprobado por el usuario): `composer remove laravel/tinker` y
+  `composer remove --dev fakerphp/faker laravel/pail mockery/mockery`. Se fueron además 3
+  transitivas (`psy/psysh`, `nikic/php-parser`, `hamcrest/hamcrest-php`); ningún paquete
+  cambió de versión. `composer audit`: sin vulnerabilidades (el paquete abandonado
+  `symplify/rule-doc-generator-contracts` ya estaba, viene de Rector).
+- README (arquitectura y estructura) y skill `laravel13-conventions` actualizados.
+
+**Fricciones**
+- `composer remove` sin `--dev` no quita paquetes de `require-dev`: informa "Removal
+  failed … still present".
+- El hook `prePackageUninstall` de Laravel tiró avisos al desinstalar; no frenó nada.
+- Se agregó `bootstrap` a las rutas de Rector y se revirtió: incluiría `bootstrap/cache`,
+  que es generado.
+
+**Tests** — `composer check`: Pint ✅ · PHPStan max ✅ · Rector ✅ · Pest 431/431 ✅
+(744 assertions) · coverage **100 %**; `/up` responde (Feature) y `php artisan --version`
+arranca (Laravel 13.46.0).

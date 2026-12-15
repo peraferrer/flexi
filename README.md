@@ -38,6 +38,8 @@ src/
   Infrastructure/      Adapters en memoria (Persistence/, Catalog/, Event/, Notification/),
                        Payment/ y Notification/ sobre PayFlow y Mailer + ApiFactory
 external/              Clientes de PayFlow y Mailer (supuestos, fuera de App\, D81, D89)
+bootstrap/, public/,   Lo mínimo de Laravel para arrancar y responder /up (D92, D93):
+config/, storage/      sin DB, modelos, rutas web ni frontend
 tests/
   Unit/                Por clase de dominio, aplicación e infraestructura
   Smoke/               Contra App\Api, sin Laravel: tablas de ejemplos del spec
@@ -49,7 +51,7 @@ tests/
 ## Decisiones técnicas
 
 Resumen para lectura rápida. Cada decisión, con alternativas descartadas y motivo, está
-numerada (D1…D91) en [`docs/BITACORA.md`](docs/BITACORA.md).
+numerada (D1…D93) en [`docs/BITACORA.md`](docs/BITACORA.md).
 
 ### Arquitectura
 
@@ -59,8 +61,16 @@ numerada (D1…D91) en [`docs/BITACORA.md`](docs/BITACORA.md).
   nombre más reconocido en PHP/Laravel (D67).
 - **Un caso de uso por clase**, con un command de entrada y sin bus (D26).
 - **Composition Root manual**: `Api::create()` delega en `Infrastructure\ApiFactory`, que es
-  el único lugar que conoce implementaciones concretas (D27). Laravel es infraestructura
-  reemplazable: ni el dominio ni `Api` dependen de él, y los arch tests lo verifican.
+  el único lugar que conoce implementaciones concretas (D27).
+- **Laravel como capa de entrega, no como base del dominio** (D93): `Domain` y
+  `Application` son PHP puro; Laravel aporta arranque, `/up` y tooling (Larastan, Pint,
+  Rector-Laravel, Pest). El spec define `App\Api` como entrada y todo en memoria: no hay
+  HTTP, DB, colas ni mail de Laravel que aprovechar. Si mañana hay HTTP, un controller llama
+  a los casos de uso; si hay DB, Eloquent es un adapter más de un repositorio. Los arch tests
+  verifican que el dominio no use `Illuminate`.
+- **Repo limpio** (D92): del skeleton se quitó todo lo que el reto no usa (DB, `User`,
+  frontend, rutas de ejemplo, config de servicios y 4 dependencias). Cada archivo que queda
+  responde a un requisito.
 
 ### Patrones y dónde se usan
 

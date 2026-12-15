@@ -8,11 +8,9 @@ use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
 
 $app = Application::configure(basePath: dirname(__DIR__))
-    ->withRouting(
-        web: __DIR__.'/../routes/web.php',
-        commands: __DIR__.'/../routes/console.php',
-        health: '/up',
-    )
+    // Laravel is the delivery layer (D93): the challenge goes through App\Api, so the only
+    // route is the health check.
+    ->withRouting(health: '/up')
     ->withMiddleware(function (Middleware $middleware): void {
         //
     })
